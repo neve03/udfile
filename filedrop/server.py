@@ -1,0 +1,231 @@
+#!/usr/bin/env python3
+"""filedrop - minimal HTTP file upload/download server with a web UI.
+
+Stdlib only. The page shows per-transfer speed, % complete and ETA.
+"""
+import argparse
+import json
+import os
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, unquote, urlparse
+
+INDEX_HTML = r"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>filedrop</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; background: #0f1115; color: #e6e6e6; }
+  h1 { font-size: 1.4rem; }
+  h2 { font-size: 1.05rem; }
+  section { background: #171a21; border: 1px solid #2a2f3a; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; }
+  input[type=file] { color: #e6e6e6; }
+  button { background: #3b82f6; color: white; border: 0; border-radius: 6px; padding: .5rem 1rem; cursor: pointer; }
+  progress { width: 100%; height: 1rem; margin-top: .75rem; }
+  .stats { font-variant-numeric: tabular-nums; font-size: .85rem; color: #9ca3af; margin-top: .35rem; min-height: 1.1em; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { display: flex; justify-content: space-between; align-items: center; padding: .4rem 0; border-bottom: 1px solid #2a2f3a; gap: 1rem; }
+  li .name { overflow-wrap: anywhere; }
+  li .size { color: #9ca3af; white-space: nowrap; font-size: .85rem; }
+  a.dl { color: #3b82f6; text-decoration: none; cursor: pointer; white-space: nowrap; }
+</style>
+</head>
+<body>
+<h1>filedrop</h1>
+<section>
+  <h2>Upload</h2>
+  <input type="file" id="file">
+  <button id="upload-btn">Upload</button>
+  <progress id="up-bar" value="0" max="100" hidden></progress>
+  <div class="stats" id="up-stats"></div>
+</section>
+<section>
+  <h2>Files</h2>
+  <progress id="dl-bar" value="0" max="100" hidden></progress>
+  <div class="stats" id="dl-stats"></div>
+  <ul id="file-list"></ul>
+</section>
+<script>
+const $ = id => document.getElementById(id);
+const fmtBytes = n => n < 1024 ? n + ' B'
+  : n < 1048576 ? (n / 1024).toFixed(1) + ' KB'
+  : n < 1073741824 ? (n / 1048576).toFixed(1) + ' MB'
+  : (n / 1073741824).toFixed(2) + ' GB';
+
+function formatEta(s) {
+  s = Math.max(0, Math.round(s));
+  if (s < 60) return s + 's';
+  if (s < 3600) return Math.floor(s / 60) + 'm ' + (s % 60) + 's';
+  return Math.floor(s / 3600) + 'h ' + Math.floor((s % 3600) / 60) + 'm';
+}
+
+function tracker(bar, stats) {
+  let lastT = performance.now(), lastLoaded = 0, speed = 0;
+  return {
+    reset() { lastT = performance.now(); lastLoaded = 0; speed = 0; bar.hidden = false; bar.value = 0; stats.textContent = ''; },
+    update(loaded, total) {
+      const now = performance.now(), dt = (now - lastT) / 1000;
+      if (dt > 0.5) {
+        const instant = (loaded - lastLoaded) / dt;
+        speed = speed ? speed * 0.7 + instant * 0.3 : instant;
+        lastT = now; lastLoaded = loaded;
+      }
+      const pct = total ? (loaded / total) * 100 : 0;
+      bar.value = pct;
+      const eta = speed > 0 && total ? ', ETA ' + formatEta((total - loaded) / speed) : '';
+      stats.textContent = pct.toFixed(1) + '% of ' + fmtBytes(total || loaded) +
+        ' at ' + fmtBytes(speed) + '/s' + eta;
+    },
+    done() { bar.hidden = true; stats.textContent = ''; }
+  };
+}
+
+$('upload-btn').addEventListener('click', () => {
+  const f = $('file').files[0];
+  if (!f) return;
+  const t = tracker($('up-bar'), $('up-stats'));
+  t.reset();
+  const xhr = new XMLHttpRequest();
+  xhr.open('PUT', '/upload?name=' + encodeURIComponent(f.name));
+  xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+  xhr.upload.onprogress = e => { if (e.lengthComputable) t.update(e.loaded, e.total); };
+  xhr.onload = () => {
+    t.done();
+    if (xhr.status === 201) { $('file').value = ''; refresh(); }
+    else alert('Upload failed: ' + xhr.responseText);
+  };
+  xhr.onerror = () => { t.done(); alert('Upload failed'); };
+  xhr.send(f);
+});
+
+function download(name) {
+  const t = tracker($('dl-bar'), $('dl-stats'));
+  t.reset();
+  const xhr = new XMLHttpRequest();
+  xhr.open('GET', '/files/' + encodeURIComponent(name));
+  xhr.responseType = 'blob';
+  xhr.onprogress = e => { if (e.lengthComputable) t.update(e.loaded, e.total); };
+  xhr.onload = () => {
+    t.done();
+    if (xhr.status !== 200) { alert('Download failed'); return; }
+    const url = URL.createObjectURL(xhr.response);
+    const a = document.createElement('a');
+    a.href = url; a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  };
+  xhr.onerror = () => { t.done(); alert('Download failed'); };
+  xhr.send();
+}
+
+async function refresh() {
+  const files = await (await fetch('/api/files')).json();
+  const ul = $('file-list');
+  ul.innerHTML = '';
+  for (const f of files) {
+    const li = document.createElement('li');
+    const name = document.createElement('span');
+    name.className = 'name'; name.textContent = f.name;
+    const size = document.createElement('span');
+    size.className = 'size'; size.textContent = fmtBytes(f.size);
+    const dl = document.createElement('a');
+    dl.className = 'dl'; dl.textContent = 'Download';
+    dl.addEventListener('click', ev => { ev.preventDefault(); download(f.name); });
+    li.append(name, size, dl);
+    ul.appendChild(li);
+  }
+}
+refresh();
+</script>
+</body>
+</html>
+"""
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "filedrop/1.0"
+    root = "files"
+
+    def log_message(self, *args):
+        pass
+
+    def _send(self, code, body=b"", ctype="text/plain"):
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if body:
+            self.wfile.write(body)
+
+    @staticmethod
+    def _name(raw):
+        name = unquote(raw).strip()
+        if not name or name in (".", "..") or "/" in name or "\\" in name:
+            return None
+        return name
+
+    def do_GET(self):
+        u = urlparse(self.path)
+        if u.path == "/":
+            self._send(200, INDEX_HTML.encode(), "text/html; charset=utf-8")
+        elif u.path == "/api/files":
+            files = [
+                {"name": n, "size": os.path.getsize(os.path.join(self.root, n))}
+                for n in sorted(os.listdir(self.root))
+                if os.path.isfile(os.path.join(self.root, n))
+            ]
+            self._send(200, json.dumps(files).encode(), "application/json")
+        elif u.path.startswith("/files/"):
+            name = self._name(u.path[len("/files/"):])
+            path = os.path.join(self.root, name) if name else ""
+            if not name:
+                self._send(400, b"bad name")
+            elif not os.path.isfile(path):
+                self._send(404, b"not found")
+            else:
+                self.send_response(200)
+                self.send_header("Content-Type", "application/octet-stream")
+                self.send_header("Content-Length", str(os.path.getsize(path)))
+                self.send_header("Content-Disposition", f'attachment; filename="{name}"')
+                self.end_headers()
+                with open(path, "rb") as f:
+                    while chunk := f.read(65536):
+                        self.wfile.write(chunk)
+        else:
+            self._send(404, b"not found")
+
+    def do_PUT(self):
+        u = urlparse(self.path)
+        if u.path != "/upload":
+            self._send(404, b"not found")
+            return
+        name = self._name(parse_qs(u.query).get("name", [""])[0])
+        if not name:
+            self._send(400, b"bad name")
+            return
+        remaining = int(self.headers.get("Content-Length", 0))
+        with open(os.path.join(self.root, name), "wb") as f:
+            while remaining > 0:
+                chunk = self.rfile.read(min(65536, remaining))
+                if not chunk:
+                    break
+                f.write(chunk)
+                remaining -= len(chunk)
+        self._send(201, b"ok")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--port", type=int, default=8000)
+    ap.add_argument("--dir", default=os.environ.get("FILES_DIR", "files"))
+    args = ap.parse_args()
+    Handler.root = args.dir
+    os.makedirs(args.dir, exist_ok=True)
+    httpd = ThreadingHTTPServer((args.host, args.port), Handler)
+    print(f"filedrop on http://{args.host}:{args.port} (files: {os.path.abspath(args.dir)})")
+    httpd.serve_forever()
+
+
+if __name__ == "__main__":
+    main()
