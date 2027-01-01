@@ -20,7 +20,8 @@ INDEX_HTML = r"""<!doctype html>
   h1 { font-size: 1.4rem; }
   h2 { font-size: 1.05rem; }
   .section-head { display: flex; justify-content: space-between; align-items: center; }
-  #refresh-btn { padding: .3rem .7rem; font-size: .8rem; }
+  #refresh-btn { padding: .35rem .5rem; display: inline-flex; align-items: center; }
+  #refresh-btn svg { display: block; }
   section { background: #171a21; border: 1px solid #2a2f3a; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; }
   button { background: #3b82f6; color: white; border: 0; border-radius: 6px; padding: .5rem 1rem; cursor: pointer; }
   progress { width: 100%; height: 1rem; margin-top: .75rem; }
@@ -53,7 +54,7 @@ INDEX_HTML = r"""<!doctype html>
 <section>
   <div class="section-head">
     <h2>Files</h2>
-    <button id="refresh-btn">Refresh</button>
+    <button id="refresh-btn" aria-label="Refresh" title="Refresh"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
   </div>
   <ul id="file-list"></ul>
 </section>

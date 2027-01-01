@@ -26,20 +26,20 @@ Options: `--host` (default `127.0.0.1`), `--port` (default `8000`),
 
 ```sh
 docker build -t udfile .
-docker run -d --name udfile -p 8000:8000 -v /path/to/folder/:/data udfile
+docker run -d --name udfile -p 8000:8000 -v /opt/udfile:/data udfile
 ```
 
 Then open `http://<your-host>:8000`. Files are stored in the host folder you bind
-(here `/path/to/folder/`) — change it to your preferred path; Docker creates it
+(here `/opt/udfile`) — change it to your preferred path; Docker creates it
 if missing.
 
 ## Run with Docker Compose
 
-Edit the `volumes` entry in `compose.yaml` to bind your folder, for example:
+The default host folder is `/opt/udfile`. To use a different directory, set
+`UDFILE_DATA_DIR` in the `.env` file (or the shell):
 
-```yaml
-volumes:
-  - /opt/arcane/projects/udfile:/data
+```
+UDFILE_DATA_DIR=/opt/arcane/projects/udfile
 ```
 
 Then run:
@@ -56,7 +56,7 @@ If you already have files in the old `filedrop-data` volume, copy them into your
 host folder:
 
 ```sh
-docker run --rm -v filedrop-data:/old -v /path/to/folder:/new \
+docker run --rm -v filedrop-data:/old -v /opt/udfile:/new \
   alpine sh -c 'cp -a /old/. /new/'
 ```
 

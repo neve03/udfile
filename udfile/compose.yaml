@@ -4,5 +4,5 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      - /path/to/folder/:/data
+      - ${UDFILE_DATA_DIR:-/opt/udfile}:/data
     restart: unless-stopped
