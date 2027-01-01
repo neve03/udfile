@@ -7,7 +7,7 @@ Minimal self-hosted file transfer server. Stdlib-only Python 3, no dependencies.
 - Web UI to upload, download, and delete files
 - Upload queue: pick multiple files, each with a # number, uploaded one after another
 - Progress with %, speed, and ETA, plus a Cancel button
-- File list with search and sorting (click Name/Size headers, arrow icon flips direction)
+- File list with search and sorting (click the Name/Size headers to sort by that field, their arrow icons show and flip the direction)
 - Icon-only Download/Delete actions; downloads use your browser's native download UI
 
 ## Quick start with Docker Compose
@@ -38,7 +38,7 @@ docker compose up -d --build
 
 3. Open `http://<your-host>:8000`. Files are stored in your host folder.
 
-The container sets ownership of the data folder to PUID/PGID (default 1000) and runs the app as that user, so host files are owned by your user. If your user has different IDs, check `id -u` and `id -g` and change PUID/PGID.
+The container starts as root, sets ownership of the data folder to PUID/PGID (default 1000), then runs the app as that user, so host files are owned by your user. If your user has different IDs, check `id -u` and `id -g` and change PUID/PGID.
 
 To keep a custom host path across git pulls, add an untracked `compose.override.yaml` (git ignores it, Compose merges it):
 
