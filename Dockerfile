@@ -1,9 +1,9 @@
 FROM python:3.12-alpine
-RUN apk add --no-cache su-exec
+RUN addgroup -g 1000 udfile && adduser -D -u 1000 -G udfile udfile
 WORKDIR /app
 COPY server.py .
-COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
-RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+RUN mkdir -p /data && chown -R udfile:udfile /data /app
+USER udfile
 ENV FILES_DIR=/data
 EXPOSE 8000
-ENTRYPOINT ["docker-entrypoint.sh"]
+CMD ["python", "server.py", "--host", "0.0.0.0", "--port", "8000"]

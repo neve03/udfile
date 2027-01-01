@@ -21,6 +21,7 @@ INDEX_HTML = r"""<!doctype html>
   h2 { font-size: 1.05rem; }
   .section-head { display: flex; align-items: center; gap: .5rem; }
   section { background: #171a21; border: 1px solid #2a2f3a; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; }
+  .upload-area { margin-bottom: 1rem; }
   button { background: #3b82f6; color: white; border: 0; border-radius: 6px; padding: .5rem 1rem; cursor: pointer; }
   progress { width: 100%; height: 1rem; margin-top: .75rem; }
   .progress-row { display: flex; align-items: center; gap: .75rem; margin-top: .75rem; }
@@ -32,18 +33,19 @@ INDEX_HTML = r"""<!doctype html>
   #upload-queue .q-name { color: #e6e6e6; }
   .list-tools { display: flex; gap: .5rem; margin: .5rem 0; }
   .list-tools input { background: #0f1115; color: #e6e6e6; border: 1px solid #2a2f3a; border-radius: 6px; padding: .4rem .6rem; flex: 1; }
-  #sort-dir-btn { background: #2a2f3a; color: #e6e6e6; padding: .35rem .5rem; display: inline-flex; align-items: center; }
-  #sort-dir-btn svg { display: block; }
+  .sort-icon { display: inline-flex; vertical-align: middle; margin-left: .3rem; }
+  .sort-icon svg { display: block; }
   li .sortable { cursor: pointer; user-select: none; }
   li .sortable:hover { color: #e6e6e6; }
-  #upload-btn { background: #c4b5fd; color: #1f2937; }
+  #upload-btn { background: #c4b5fd; color: #1f2937; display: inline-flex; align-items: center; gap: .4rem; }
+  #upload-btn svg { display: block; }
   #refresh-btn { background: none; color: #c4b5fd; padding: 0; display: inline-flex; align-items: center; }
   #refresh-btn svg { display: block; }
   ul { list-style: none; padding: 0; margin: 0; }
   li.row { display: grid; grid-template-columns: minmax(0, 1fr) 80px 80px; gap: .75rem; align-items: center; padding: .45rem 0; border-bottom: 1px solid #2a2f3a; }
   li.header { color: #9ca3af; font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; }
   li.header span:nth-child(2) { text-align: center; }
-  li .actions { display: flex; gap: .25rem; justify-self: center; }
+  li .actions { display: flex; gap: .25rem; justify-self: end; }
   li .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   li .size { color: #9ca3af; font-size: .85rem; text-align: center; }
   a.dl { color: #c4b5fd; cursor: pointer; justify-self: center; display: inline-flex; }
@@ -54,15 +56,15 @@ INDEX_HTML = r"""<!doctype html>
 </head>
 <body>
 <h1>udFile</h1>
-<section>
-  <button id="upload-btn">Upload</button>
+<div class="upload-area">
+  <button id="upload-btn"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>Upload</button>
   <div class="progress-row">
     <progress id="up-bar" value="0" max="100" hidden></progress>
     <button id="up-cancel" hidden>Cancel</button>
   </div>
   <div class="stats" id="up-stats"></div>
   <ul id="upload-queue"></ul>
-</section>
+</div>
 <section>
   <div class="section-head">
     <h2>Files</h2>
@@ -70,7 +72,6 @@ INDEX_HTML = r"""<!doctype html>
   </div>
   <div class="list-tools">
     <input type="search" id="search-input" placeholder="Search files...">
-    <button id="sort-dir-btn" aria-label="Toggle sort direction" title="Toggle sort direction"></button>
   </div>
   <ul id="file-list"></ul>
 </section>
@@ -235,10 +236,17 @@ function renderFiles() {
   header.className = 'row header';
   for (const [label, key] of [['Name', 'name'], ['Size', 'size'], ['', '']]) {
     const th = document.createElement('span');
-    th.textContent = label;
     if (key) {
       th.className = 'sortable';
       th.addEventListener('click', () => setSort(key));
+      const labelSpan = document.createElement('span');
+      labelSpan.textContent = label;
+      const icon = document.createElement('span');
+      icon.className = 'sort-icon';
+      icon.dataset.key = key;
+      th.append(labelSpan, icon);
+    } else {
+      th.textContent = label;
     }
     header.appendChild(th);
   }
@@ -271,25 +279,33 @@ function renderFiles() {
     li.append(name, size, actions);
     ul.appendChild(li);
   }
+  updateSortIcons();
+}
+
+const ARROW_UP = '<line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/>';
+const ARROW_DOWN = '<line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/>';
+const ARROW_UP_DOWN = '<polyline points="8 9 12 5 16 9"/><polyline points="16 15 12 19 8 15"/>';
+
+function svgWrap(inner) {
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + inner + '</svg>';
+}
+
+function updateSortIcons() {
+  document.querySelectorAll('#file-list .sort-icon').forEach(icon => {
+    const active = icon.dataset.key === sortKey;
+    icon.innerHTML = svgWrap(active ? (sortDir === 1 ? ARROW_UP : ARROW_DOWN) : ARROW_UP_DOWN);
+    icon.style.opacity = active ? 1 : 0.4;
+  });
 }
 
 function setSort(key) {
   if (sortKey === key) sortDir = -sortDir;
   else { sortKey = key; sortDir = key === 'size' ? -1 : 1; }
-  updateSortIcon();
   renderFiles();
 }
 
-function updateSortIcon() {
-  const up = '<line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/>';
-  const down = '<line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/>';
-  $('sort-dir-btn').innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (sortDir === 1 ? up : down) + '</svg>';
-}
-
 $('search-input').addEventListener('input', e => { searchTerm = e.target.value; renderFiles(); });
-$('sort-dir-btn').addEventListener('click', () => { sortDir = -sortDir; updateSortIcon(); renderFiles(); });
 $('refresh-btn').addEventListener('click', refresh);
-updateSortIcon();
 refresh();
 </script>
 </body>
