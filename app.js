@@ -43,10 +43,15 @@ $('upload-btn').addEventListener('click', () => {
   const input = document.createElement('input');
   input.type = 'file';
   input.multiple = true;
-  input.addEventListener('change', () => {
+  input.addEventListener('change', async () => {
+    if (diskFree === null) await refreshDisk();
+    const maxAllowed = diskFree * 0.8;
+    const tooBig = [];
     for (const f of input.files) {
-      uploadQueue.push({ id: ++queueCounter, file: f, status: 'queued' });
+      if (f.size > maxAllowed) tooBig.push(f.name);
+      else uploadQueue.push({ id: ++queueCounter, file: f, status: 'queued' });
     }
+    if (tooBig.length) alert('Skipped (larger than 80% of free space): ' + tooBig.join(', '));
     renderQueue();
     processQueue();
   });
@@ -157,6 +162,7 @@ let sortKey = 'name';
 let sortDir = 1;
 let searchTerm = '';
 let selected = new Set();
+let diskFree = null;
 
 function iconButton(className, label, paths, onClick) {
   const a = document.createElement('a');
@@ -178,6 +184,7 @@ async function refresh() {
 
 async function refreshDisk() {
   const d = await (await fetch('/api/disk')).json();
+  diskFree = d.free;
   const pct = d.total ? (d.used / d.total) * 100 : 0;
   const color = pct >= 80 ? '#ef4444' : pct >= 50 ? '#facc15' : '#4ade80';
   $('disk-info').innerHTML =
