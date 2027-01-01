@@ -311,7 +311,7 @@ function setSort(key) {
 $('delete-selected-btn').addEventListener('click', async () => {
   const names = [...selected];
   if (names.length === 0) return;
-  if (!await confirmDelete('Delete "' + names.length + '" files now?')) return;
+  if (!await confirmDelete('Delete ' + names.length + ' file' + (names.length === 1 ? '' : 's') + ' now?')) return;
   for (const n of names) {
     await fetch('/files/' + encodeURIComponent(n), { method: 'DELETE' });
   }
