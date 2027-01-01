@@ -60,10 +60,8 @@ docker compose up -d --build
 ## Run with Python
 
 ```sh
-python3 server.py --host 0.0.0.0 --port 8000 --dir ./data
+python3 server.py --host 0.0.0.0 --port 8000 --dir ./files
 ```
-
-Uploads are stored in the `data/` folder (gitignored, so they won't be committed).
 
 ## CLI client
 
