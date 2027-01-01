@@ -64,6 +64,26 @@ INDEX_HTML = r"""<!doctype html>
   a.dl.del { color: #ef4444; }
   a.dl svg { display: block; }
   a.dl:hover { filter: brightness(1.2); }
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, .6); display: flex; align-items: center; justify-content: center; z-index: 100; }
+  .modal-overlay[hidden] { display: none; }
+  .modal { background: #171a21; border: 1px solid #2a2f3a; border-radius: 8px; padding: 1.25rem; width: 90%; max-width: 320px; }
+  .modal-text { margin-bottom: 1rem; overflow-wrap: anywhere; }
+  .modal-actions { display: flex; gap: .5rem; justify-content: flex-end; }
+  #delete-yes { background: #ef4444; }
+  #delete-no { background: #4b5563; }
+  @media (max-width: 640px) {
+    body { padding: 0 .75rem; }
+    h1 { margin-bottom: 1rem; }
+    section { padding: .75rem; }
+    .upload-top { flex-direction: column; align-items: flex-start; gap: .5rem; }
+    .disk-info { text-align: left; max-width: 100%; }
+    .disk-bar { margin-left: 0; }
+    #upload-btn { font-size: 1.25rem; padding: .75rem 1.25rem; }
+    #upload-btn svg { width: 24px; height: 24px; }
+    .list-tools { flex-wrap: wrap; }
+    li.row { grid-template-columns: 32px minmax(0, 1fr) 64px 40px; gap: .4rem; }
+    .col-date { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -91,6 +111,15 @@ INDEX_HTML = r"""<!doctype html>
   </div>
   <ul id="file-list"></ul>
 </section>
+<div class="modal-overlay" id="delete-modal" hidden>
+  <div class="modal">
+    <div class="modal-text" id="delete-modal-text"></div>
+    <div class="modal-actions">
+      <button id="delete-yes">Yes</button>
+      <button id="delete-no">No</button>
+    </div>
+  </div>
+</div>
 <script>
 const $ = id => document.getElementById(id);
 const fmtBytes = n => n < 1024 ? n + ' B'
@@ -219,8 +248,28 @@ function download(name) {
   a.remove();
 }
 
+function confirmDelete(message) {
+  return new Promise(resolve => {
+    const modal = $('delete-modal');
+    $('delete-modal-text').textContent = message;
+    modal.hidden = false;
+    const yes = $('delete-yes');
+    const no = $('delete-no');
+    const finish = result => {
+      modal.hidden = true;
+      yes.removeEventListener('click', onYes);
+      no.removeEventListener('click', onNo);
+      resolve(result);
+    };
+    const onYes = () => finish(true);
+    const onNo = () => finish(false);
+    yes.addEventListener('click', onYes);
+    no.addEventListener('click', onNo);
+  });
+}
+
 async function remove(name) {
-  if (!confirm('Delete ' + name + '?')) return;
+  if (!await confirmDelete('Delete "' + name + '" now?')) return;
   const res = await fetch('/files/' + encodeURIComponent(name), { method: 'DELETE' });
   if (res.status === 204) refresh();
   else alert('Delete failed: ' + res.status);
@@ -293,7 +342,7 @@ function renderFiles() {
   for (const [label, key] of [['Name', 'name'], ['Size', 'size'], ['Date uploaded', 'uploaded'], ['', '']]) {
     const th = document.createElement('span');
     if (key) {
-      th.className = 'sortable';
+      th.className = key === 'uploaded' ? 'sortable col-date' : 'sortable';
       th.addEventListener('click', () => setSort(key));
       const labelSpan = document.createElement('span');
       labelSpan.textContent = label;
@@ -327,7 +376,7 @@ function renderFiles() {
     const size = document.createElement('span');
     size.className = 'size'; size.textContent = fmtBytes(f.size);
     const date = document.createElement('span');
-    date.className = 'date'; date.textContent = new Date(f.uploaded * 1000).toLocaleString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
+    date.className = 'date col-date'; date.textContent = new Date(f.uploaded * 1000).toLocaleString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
     const dl = iconButton('dl', 'Download ' + f.name,
       '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
       ev => { ev.preventDefault(); download(f.name); });
@@ -385,7 +434,7 @@ function setSort(key) {
 $('delete-selected-btn').addEventListener('click', async () => {
   const names = [...selected];
   if (names.length === 0) return;
-  if (!confirm('Delete ' + names.length + ' selected file' + (names.length === 1 ? '' : 's') + '?')) return;
+  if (!await confirmDelete('Delete "' + names.length + '" files now?')) return;
   for (const n of names) {
     await fetch('/files/' + encodeURIComponent(n), { method: 'DELETE' });
   }
