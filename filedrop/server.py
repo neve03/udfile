@@ -25,12 +25,12 @@ INDEX_HTML = r"""<!doctype html>
   progress { width: 100%; height: 1rem; margin-top: .75rem; }
   .stats { font-variant-numeric: tabular-nums; font-size: .85rem; color: #9ca3af; margin-top: .35rem; min-height: 1.1em; }
   ul { list-style: none; padding: 0; margin: 0; }
-  li.row { display: grid; grid-template-columns: minmax(0, 1fr) 80px 170px; gap: .75rem; align-items: center; padding: .45rem 0; border-bottom: 1px solid #2a2f3a; }
+  li.row { display: grid; grid-template-columns: minmax(0, 1fr) 80px 100px 90px; gap: .75rem; align-items: center; padding: .45rem 0; border-bottom: 1px solid #2a2f3a; }
   li.header { color: #9ca3af; font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; }
   li .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  li .size { color: #9ca3af; font-size: .85rem; text-align: right; }
-  li .actions { display: flex; gap: .5rem; justify-content: flex-end; }
-  a.dl { background: #1d4ed8; color: #fff; text-decoration: none; cursor: pointer; font-size: .8rem; padding: .3rem .7rem; border-radius: 5px; text-align: center; }
+  li .size { color: #9ca3af; font-size: .85rem; text-align: center; }
+  li.header span:nth-child(n+3) { text-align: center; }
+  a.dl { background: #1d4ed8; color: #fff; text-decoration: none; cursor: pointer; font-size: .8rem; padding: .3rem .7rem; border-radius: 5px; text-align: center; justify-self: center; }
   a.dl.del { background: #b91c1c; }
   a.dl:hover { filter: brightness(1.2); }
 </style>
@@ -46,8 +46,6 @@ INDEX_HTML = r"""<!doctype html>
 </section>
 <section>
   <h2>Files</h2>
-  <progress id="dl-bar" value="0" max="100" hidden></progress>
-  <div class="stats" id="dl-stats"></div>
   <ul id="file-list"></ul>
 </section>
 <script>
@@ -104,22 +102,12 @@ $('upload-btn').addEventListener('click', () => {
 });
 
 function download(name) {
-  const t = tracker($('dl-bar'), $('dl-stats'));
-  t.reset();
-  const xhr = new XMLHttpRequest();
-  xhr.open('GET', '/files/' + encodeURIComponent(name));
-  xhr.responseType = 'blob';
-  xhr.onprogress = e => { if (e.lengthComputable) t.update(e.loaded, e.total); };
-  xhr.onload = () => {
-    t.done();
-    if (xhr.status !== 200) { alert('Download failed'); return; }
-    const url = URL.createObjectURL(xhr.response);
-    const a = document.createElement('a');
-    a.href = url; a.download = name; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
-  };
-  xhr.onerror = () => { t.done(); alert('Download failed'); };
-  xhr.send();
+  const a = document.createElement('a');
+  a.href = '/files/' + encodeURIComponent(name);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
 }
 
 async function remove(name) {
@@ -135,7 +123,7 @@ async function refresh() {
   ul.innerHTML = '';
   const header = document.createElement('li');
   header.className = 'row header';
-  for (const h of ['Name', 'Size', 'Actions']) {
+  for (const h of ['Name', 'Size', 'Download', 'Delete']) {
     const th = document.createElement('span');
     th.textContent = h;
     header.appendChild(th);
@@ -155,10 +143,7 @@ async function refresh() {
     const del = document.createElement('a');
     del.className = 'dl del'; del.textContent = 'Delete';
     del.addEventListener('click', ev => { ev.preventDefault(); remove(f.name); });
-    const actions = document.createElement('span');
-    actions.className = 'actions';
-    actions.append(dl, del);
-    li.append(name, size, actions);
+    li.append(name, size, dl, del);
     ul.appendChild(li);
   }
 }
