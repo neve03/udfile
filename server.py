@@ -91,6 +91,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         path = os.path.join(self.root, name)
         remaining = int(self.headers.get("Content-Length", 0))
+        if remaining > shutil.disk_usage(self.root).free * 0.8:
+            self._send(413, b"file larger than 80% of free space")
+            return
         complete = False
         try:
             with open(path, "wb") as f:
