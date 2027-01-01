@@ -36,11 +36,14 @@ INDEX_HTML = r"""<!doctype html>
   #sort-dir-btn svg { display: block; }
   li .sortable { cursor: pointer; user-select: none; }
   li .sortable:hover { color: #e6e6e6; }
-  #refresh-btn { background: #facc15; color: #1f2937; padding: .35rem .5rem; display: inline-flex; align-items: center; }
+  #upload-btn { background: #c4b5fd; color: #1f2937; }
+  #refresh-btn { background: none; color: #c4b5fd; padding: 0; display: inline-flex; align-items: center; }
   #refresh-btn svg { display: block; }
   ul { list-style: none; padding: 0; margin: 0; }
-  li.row { display: grid; grid-template-columns: minmax(0, 1fr) 80px 40px 40px; gap: .75rem; align-items: center; padding: .45rem 0; border-bottom: 1px solid #2a2f3a; }
+  li.row { display: grid; grid-template-columns: minmax(0, 1fr) 80px 80px; gap: .75rem; align-items: center; padding: .45rem 0; border-bottom: 1px solid #2a2f3a; }
   li.header { color: #9ca3af; font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; }
+  li.header span:nth-child(2) { text-align: center; }
+  li .actions { display: flex; gap: .25rem; justify-self: center; }
   li .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   li .size { color: #9ca3af; font-size: .85rem; text-align: center; }
   a.dl { color: #c4b5fd; cursor: pointer; justify-self: center; display: inline-flex; }
@@ -52,7 +55,6 @@ INDEX_HTML = r"""<!doctype html>
 <body>
 <h1>udFile</h1>
 <section>
-  <h2>Upload</h2>
   <button id="upload-btn">Upload</button>
   <div class="progress-row">
     <progress id="up-bar" value="0" max="100" hidden></progress>
@@ -111,6 +113,7 @@ let uploadQueue = [];
 let queueCounter = 0;
 let uploading = false;
 let upXhr = null;
+let completedCount = 0;
 
 $('upload-btn').addEventListener('click', () => {
   const input = document.createElement('input');
@@ -181,8 +184,12 @@ function finishUpload(item, status, message) {
   renderQueue();
   if (status === 'failed') alert(message || 'Upload failed');
   if (status === 'cancelled') $('up-stats').textContent = 'Upload cancelled';
-  if (status === 'done') { $('up-stats').textContent = 'Uploaded ' + item.file.name; refresh(); }
+  if (status === 'done') { completedCount++; refresh(); }
   processQueue();
+  if (!uploading && uploadQueue.length === 0 && completedCount > 0) {
+    $('up-stats').textContent = 'Upload complete for ' + completedCount + ' file' + (completedCount === 1 ? '' : 's');
+    completedCount = 0;
+  }
 }
 
 function download(name) {
@@ -226,7 +233,7 @@ function renderFiles() {
   ul.innerHTML = '';
   const header = document.createElement('li');
   header.className = 'row header';
-  for (const [label, key] of [['Name', 'name'], ['Size', 'size'], ['', ''], ['', '']]) {
+  for (const [label, key] of [['Name', 'name'], ['Size', 'size'], ['', '']]) {
     const th = document.createElement('span');
     th.textContent = label;
     if (key) {
@@ -258,7 +265,10 @@ function renderFiles() {
     const del = iconButton('dl del', 'Delete ' + f.name,
       '<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
       ev => { ev.preventDefault(); remove(f.name); });
-    li.append(name, size, dl, del);
+    const actions = document.createElement('span');
+    actions.className = 'actions';
+    actions.append(dl, del);
+    li.append(name, size, actions);
     ul.appendChild(li);
   }
 }
