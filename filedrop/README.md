@@ -1,7 +1,15 @@
 # filedrop
 
-Minimal HTTP file upload/download server with a web UI. Stdlib-only Python, no dependencies.
-The page shows per-transfer speed, % complete, and ETA for uploads and downloads.
+Minimal self-hosted file transfer server. Stdlib-only Python 3, no dependencies.
+
+## Features
+
+- Web UI to **upload**, **download**, and **delete** files
+- Uploads show a **progress bar, % complete, speed, and ETA**
+- Downloads use the **browser's native download flow**: save location, progress,
+  and cancel are all handled by the browser's own download UI
+- File list with aligned **Name / Size / Download / Delete** columns
+- CLI client (`cli.py`) and plain HTTP API (usable with `curl`)
 
 ## Run with Python
 
@@ -31,34 +39,56 @@ docker compose up -d --build
 
 Then open `http://<your-host>:8000`. Data persists in the `filedrop-data` volume.
 
-## API
+## Web UI
+
+- **Upload**: pick a file, click **Upload** — progress, speed, and ETA are shown.
+- **Download**: click **Download** — the file downloads natively in your browser.
+  Choose the save location, track progress, and cancel from your browser's
+  downloads UI (e.g. the download bubble in Chrome/Edge).
+- **Delete**: click **Delete** and confirm.
+
+## CLI client
+
+`cli.py` is a stdlib-only command-line client. Run `python3 cli.py --help` for full
+usage and examples.
+
+```sh
+# list files on the server
+python3 cli.py --url http://<host>:8000 ls
+
+# upload a local file
+python3 cli.py --url http://<host>:8000 put ./myfile.zip
+
+# download a file (optionally to a different local path)
+python3 cli.py --url http://<host>:8000 get myfile.zip -o ./downloads/myfile.zip
+
+# delete a file on the server
+python3 cli.py --url http://<host>:8000 rm myfile.zip
+```
+
+Uploads and downloads show % complete, speed, and ETA in the terminal.
+`--url` defaults to `http://127.0.0.1:8000`.
+
+## HTTP API (curl examples)
+
+```sh
+# upload
+curl -X PUT --data-binary @./myfile.zip "http://<host>:8000/upload?name=myfile.zip"
+
+# download
+curl -O "http://<host>:8000/files/myfile.zip"
+
+# delete
+curl -X DELETE "http://<host>:8000/files/myfile.zip"
+
+# list files (JSON)
+curl -s http://<host>:8000/api/files
+```
+
+Endpoints:
 
 - `GET /` — web UI
 - `GET /api/files` — JSON list of `{name, size}`
 - `PUT /upload?name=<filename>` — upload raw request body (returns `201`)
 - `GET /files/<name>` — download a file
 - `DELETE /files/<name>` — delete a file (returns `204`)
-
-## CLI examples
-
-```sh
-# upload
-curl -X PUT --data-binary @./myfile.zip "http://<host>:8000/upload?name=myfile.zip"
-# download
-curl -O "http://<host>:8000/files/myfile.zip"
-# delete
-curl -X DELETE "http://<host>:8000/files/myfile.zip"
-```
-
-## CLI client
-
-`cli.py` is a stdlib-only command-line client. Run `python3 cli.py --help` for full usage and examples.
-
-```sh
-python3 cli.py --url http://<host>:8000 ls
-python3 cli.py --url http://<host>:8000 put ./myfile.zip
-python3 cli.py --url http://<host>:8000 get myfile.zip -o ./myfile.zip
-python3 cli.py --url http://<host>:8000 rm myfile.zip
-```
-
-Uploads and downloads show % complete, speed, and ETA.
