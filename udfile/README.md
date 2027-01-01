@@ -35,8 +35,9 @@ if missing.
 
 ## Run with Docker Compose
 
-The default host folder is `/opt/udfile`. To use a different directory, set
-`UDFILE_DATA_DIR` in the `.env` file (or the shell):
+The default host folder is `/opt/udfile`. To use a different directory and keep
+it persistent across git pulls and rebuilds, create your own `.env` file in this
+folder — it is not tracked by git, so updates won't touch it:
 
 ```
 UDFILE_DATA_DIR=/opt/arcane/projects/udfile
