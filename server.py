@@ -25,7 +25,8 @@ INDEX_HTML = r"""<!doctype html>
   .upload-area { margin-bottom: 1rem; }
   .upload-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
   .disk-info { text-align: right; font-size: .85rem; color: #9ca3af; }
-  .disk-bar { width: 180px; height: .4rem; margin: .3rem 0 0 auto; }
+  .disk-bar { width: 180px; height: .6rem; background: #2a2f3a; border-radius: 4px; overflow: hidden; margin: .3rem 0 0 auto; }
+  .disk-fill { height: 100%; border-radius: 4px; }
   li .date { color: #9ca3af; font-size: .85rem; white-space: nowrap; }
   button { background: #3b82f6; color: white; border: 0; border-radius: 6px; padding: .5rem 1rem; cursor: pointer; }
   progress { width: 100%; height: 1rem; margin-top: .75rem; }
@@ -242,9 +243,12 @@ async function refresh() {
 async function refreshDisk() {
   const d = await (await fetch('/api/disk')).json();
   const pct = d.total ? (d.used / d.total) * 100 : 0;
-  $('disk-info').innerHTML = '<div>Disk: ' + fmtBytes(d.used) + ' used of ' + fmtBytes(d.total) +
-    ' (' + pct.toFixed(0) + '%), ' + fmtBytes(d.free) + ' free</div>' +
-    '<progress class="disk-bar" value="' + pct + '" max="100"></progress>';
+  const color = pct >= 80 ? '#ef4444' : pct >= 50 ? '#facc15' : '#4ade80';
+  $('disk-info').innerHTML =
+    '<div>Free: ' + fmtBytes(d.free) + '</div>' +
+    '<div>Used: ' + fmtBytes(d.used) + '</div>' +
+    '<div>Disk: ' + fmtBytes(d.total) + ' (' + pct.toFixed(0) + '%)</div>' +
+    '<div class="disk-bar"><div class="disk-fill" style="width:' + pct + '%;background:' + color + '"></div></div>';
 }
 
 function renderFiles() {
