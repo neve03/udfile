@@ -25,8 +25,9 @@ INDEX_HTML = r"""<!doctype html>
   .upload-area { margin-bottom: 1rem; }
   .upload-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
   .disk-info { text-align: right; font-size: .85rem; color: #9ca3af; }
-  .disk-bar { width: 180px; height: .4rem; margin: .3rem 0 0 auto; }
-  li .date { color: #9ca3af; font-size: .85rem; white-space: nowrap; }
+  .disk-bar { width: 180px; height: .6rem; background: #2a2f3a; border-radius: 4px; overflow: hidden; margin: .3rem 0 0 auto; }
+  .disk-fill { height: 100%; border-radius: 4px; }
+  li .date { color: #9ca3af; font-size: .85rem; white-space: nowrap; text-align: right; }
   button { background: #3b82f6; color: white; border: 0; border-radius: 6px; padding: .5rem 1rem; cursor: pointer; }
   progress { width: 100%; height: 1rem; margin-top: .75rem; }
   .progress-row { display: flex; align-items: center; gap: .75rem; margin-top: .75rem; }
@@ -47,9 +48,15 @@ INDEX_HTML = r"""<!doctype html>
   #refresh-btn { background: none; color: #c4b5fd; padding: 0; display: inline-flex; align-items: center; }
   #refresh-btn svg { display: block; }
   ul { list-style: none; padding: 0; margin: 0; }
-  li.row { display: grid; grid-template-columns: minmax(0, 1fr) 80px 120px 80px; gap: .75rem; align-items: center; padding: .45rem 0; border-bottom: 1px solid #2a2f3a; }
+  li.row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 80px 140px 48px; gap: .5rem; align-items: center; padding: .45rem 0; border-bottom: 1px solid #2a2f3a; }
+  input[type=checkbox] { accent-color: #c4b5fd; width: 16px; height: 16px; cursor: pointer; }
+  li.row > input[type=checkbox] { justify-self: center; }
+  li.header span:first-child { text-align: center; }
+  #delete-selected-btn { background: #ef4444; color: #fff; padding: .4rem .7rem; font-size: .8rem; }
   li.header { color: #9ca3af; font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; }
-  li.header span:nth-child(2) { text-align: center; }
+  li.header span { white-space: nowrap; }
+  li.header span:nth-child(3) { text-align: center; }
+  li.header span:nth-child(4) { text-align: right; }
   li .actions { display: flex; gap: .25rem; justify-self: end; }
   li .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   li .size { color: #9ca3af; font-size: .85rem; text-align: center; }
@@ -80,6 +87,7 @@ INDEX_HTML = r"""<!doctype html>
   </div>
   <div class="list-tools">
     <input type="search" id="search-input" placeholder="Search files...">
+    <button id="delete-selected-btn" hidden>Delete selected</button>
   </div>
   <ul id="file-list"></ul>
 </section>
@@ -222,6 +230,7 @@ let allFiles = [];
 let sortKey = 'name';
 let sortDir = 1;
 let searchTerm = '';
+let selected = new Set();
 
 function iconButton(className, label, paths, onClick) {
   const a = document.createElement('a');
@@ -235,6 +244,8 @@ function iconButton(className, label, paths, onClick) {
 
 async function refresh() {
   allFiles = await (await fetch('/api/files')).json();
+  const names = new Set(allFiles.map(f => f.name));
+  selected = new Set([...selected].filter(n => names.has(n)));
   renderFiles();
   refreshDisk();
 }
@@ -242,9 +253,24 @@ async function refresh() {
 async function refreshDisk() {
   const d = await (await fetch('/api/disk')).json();
   const pct = d.total ? (d.used / d.total) * 100 : 0;
-  $('disk-info').innerHTML = '<div>Disk: ' + fmtBytes(d.used) + ' used of ' + fmtBytes(d.total) +
-    ' (' + pct.toFixed(0) + '%), ' + fmtBytes(d.free) + ' free</div>' +
-    '<progress class="disk-bar" value="' + pct + '" max="100"></progress>';
+  const color = pct >= 80 ? '#ef4444' : pct >= 50 ? '#facc15' : '#4ade80';
+  $('disk-info').innerHTML =
+    '<div>Free: ' + fmtBytes(d.free) + '</div>' +
+    '<div>Used: ' + fmtBytes(d.used) + '</div>' +
+    '<div>Disk: ' + fmtBytes(d.total) + ' (' + pct.toFixed(0) + '%)</div>' +
+    '<div class="disk-bar"><div class="disk-fill" style="width:' + pct + '%;background:' + color + '"></div></div>';
+}
+
+function getVisibleFiles() {
+  const term = searchTerm.toLowerCase();
+  return allFiles
+    .filter(f => f.name.toLowerCase().includes(term))
+    .sort((a, b) => {
+      const cmp = sortKey === 'size' ? a.size - b.size
+        : sortKey === 'uploaded' ? a.uploaded - b.uploaded
+        : a.name.localeCompare(b.name);
+      return cmp * sortDir;
+    });
 }
 
 function renderFiles() {
@@ -252,6 +278,18 @@ function renderFiles() {
   ul.innerHTML = '';
   const header = document.createElement('li');
   header.className = 'row header';
+  const headCell = document.createElement('span');
+  const headCheckbox = document.createElement('input');
+  headCheckbox.type = 'checkbox';
+  headCheckbox.id = 'select-all';
+  headCheckbox.addEventListener('change', () => {
+    const visible = getVisibleFiles();
+    if (headCheckbox.checked) visible.forEach(f => selected.add(f.name));
+    else visible.forEach(f => selected.delete(f.name));
+    renderFiles();
+  });
+  headCell.appendChild(headCheckbox);
+  header.appendChild(headCell);
   for (const [label, key] of [['Name', 'name'], ['Size', 'size'], ['Date uploaded', 'uploaded'], ['', '']]) {
     const th = document.createElement('span');
     if (key) {
@@ -270,19 +308,20 @@ function renderFiles() {
   }
   ul.appendChild(header);
 
-  const term = searchTerm.toLowerCase();
-  const files = allFiles
-    .filter(f => f.name.toLowerCase().includes(term))
-    .sort((a, b) => {
-      const cmp = sortKey === 'size' ? a.size - b.size
-        : sortKey === 'uploaded' ? a.uploaded - b.uploaded
-        : a.name.localeCompare(b.name);
-      return cmp * sortDir;
-    });
+  const files = getVisibleFiles();
 
   for (const f of files) {
     const li = document.createElement('li');
     li.className = 'row';
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.checked = selected.has(f.name);
+    checkbox.addEventListener('change', () => {
+      if (checkbox.checked) selected.add(f.name);
+      else selected.delete(f.name);
+      updateDeleteSelectedBtn();
+      updateHeaderCheckbox();
+    });
     const name = document.createElement('span');
     name.className = 'name'; name.textContent = f.name; name.title = f.name;
     const size = document.createElement('span');
@@ -298,10 +337,27 @@ function renderFiles() {
     const actions = document.createElement('span');
     actions.className = 'actions';
     actions.append(dl, del);
-    li.append(name, size, date, actions);
+    li.append(checkbox, name, size, date, actions);
     ul.appendChild(li);
   }
   updateSortIcons();
+  updateDeleteSelectedBtn();
+  updateHeaderCheckbox();
+}
+
+function updateDeleteSelectedBtn() {
+  const btn = $('delete-selected-btn');
+  btn.hidden = selected.size === 0;
+  btn.textContent = 'Delete selected (' + selected.size + ')';
+}
+
+function updateHeaderCheckbox() {
+  const box = $('select-all');
+  if (!box) return;
+  const visible = getVisibleFiles();
+  const count = visible.filter(f => selected.has(f.name)).length;
+  box.checked = visible.length > 0 && count === visible.length;
+  box.indeterminate = count > 0 && count < visible.length;
 }
 
 const ARROW_UP = '<line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/>';
@@ -325,6 +381,17 @@ function setSort(key) {
   else { sortKey = key; sortDir = (key === 'size' || key === 'uploaded') ? -1 : 1; }
   renderFiles();
 }
+
+$('delete-selected-btn').addEventListener('click', async () => {
+  const names = [...selected];
+  if (names.length === 0) return;
+  if (!confirm('Delete ' + names.length + ' selected file' + (names.length === 1 ? '' : 's') + '?')) return;
+  for (const n of names) {
+    await fetch('/files/' + encodeURIComponent(n), { method: 'DELETE' });
+  }
+  selected.clear();
+  refresh();
+});
 
 $('search-input').addEventListener('input', e => { searchTerm = e.target.value; renderFiles(); });
 $('refresh-btn').addEventListener('click', refresh);
