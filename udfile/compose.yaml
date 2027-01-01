@@ -7,5 +7,5 @@ services:
       PUID: "1000"
       PGID: "1000"
     volumes:
-      - ${UDFILE_DATA_DIR:-/opt/udfile}:/data
+      - /path/to/data:/data
     restart: unless-stopped

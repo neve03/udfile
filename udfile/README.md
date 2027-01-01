@@ -26,21 +26,25 @@ Options: `--host` (default `127.0.0.1`), `--port` (default `8000`),
 
 ```sh
 docker build -t udfile .
-docker run -d --name udfile -p 8000:8000 -v /opt/udfile:/data udfile
+docker run -d --name udfile -p 8000:8000 -v /path/to/data:/data udfile
 ```
 
 Then open `http://<your-host>:8000`. Files are stored in the host folder you bind
-(here `/opt/udfile`) — change it to your preferred path; Docker creates it
+(here `/path/to/data`) — change it to your preferred path; Docker creates it
 if missing.
 
 ## Run with Docker Compose
 
-The default host folder is `/opt/udfile`. To use a different directory and keep
-it persistent across git pulls and rebuilds, create your own `.env` file in this
-folder — it is not tracked by git, so updates won't touch it:
+Edit the `volumes` entry in `compose.yaml` to bind your folder (the placeholder
+is `/path/to/data`). To keep your path persistent across git pulls, use an
+untracked override file `compose.override.yaml` — Compose loads it automatically
+and git ignores it:
 
-```
-UDFILE_DATA_DIR=/opt/arcane/projects/udfile
+```yaml
+services:
+  udfile:
+    volumes: !override
+      - /your/real/path:/data
 ```
 
 Then run:
@@ -65,7 +69,7 @@ If you already have files in the old `filedrop-data` volume, copy them into your
 host folder:
 
 ```sh
-docker run --rm -v filedrop-data:/old -v /opt/udfile:/new \
+docker run --rm -v filedrop-data:/old -v /path/to/data:/new \
   alpine sh -c 'cp -a /old/. /new/'
 ```
 
