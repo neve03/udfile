@@ -6,6 +6,7 @@ Stdlib only. The page shows per-transfer speed, % complete and ETA.
 import argparse
 import json
 import os
+import shutil
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
@@ -17,11 +18,15 @@ INDEX_HTML = r"""<!doctype html>
 <title>udFile</title>
 <style>
   body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; background: #0f1115; color: #e6e6e6; }
-  h1 { font-size: 1.4rem; }
+  h1 { font-size: 1.4rem; margin-bottom: 1.5rem; }
   h2 { font-size: 1.05rem; }
   .section-head { display: flex; align-items: center; gap: .5rem; }
   section { background: #171a21; border: 1px solid #2a2f3a; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; }
   .upload-area { margin-bottom: 1rem; }
+  .upload-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+  .disk-info { text-align: right; font-size: .85rem; color: #9ca3af; }
+  .disk-bar { width: 180px; height: .4rem; margin: .3rem 0 0 auto; }
+  li .date { color: #9ca3af; font-size: .85rem; white-space: nowrap; }
   button { background: #3b82f6; color: white; border: 0; border-radius: 6px; padding: .5rem 1rem; cursor: pointer; }
   progress { width: 100%; height: 1rem; margin-top: .75rem; }
   .progress-row { display: flex; align-items: center; gap: .75rem; margin-top: .75rem; }
@@ -37,12 +42,12 @@ INDEX_HTML = r"""<!doctype html>
   .sort-icon svg { display: block; }
   li .sortable { cursor: pointer; user-select: none; }
   li .sortable:hover { color: #e6e6e6; }
-  #upload-btn { background: #c4b5fd; color: #1f2937; display: flex; align-items: center; gap: .4rem; margin: 0 auto; width: fit-content; padding: 1rem 2rem; font-size: 2rem; }
+  #upload-btn { background: #c4b5fd; color: #1f2937; display: flex; align-items: center; gap: .4rem; margin: 0; width: fit-content; padding: 1rem 2rem; font-size: 2rem; }
   #upload-btn svg { display: block; width: 32px; height: 32px; }
   #refresh-btn { background: none; color: #c4b5fd; padding: 0; display: inline-flex; align-items: center; }
   #refresh-btn svg { display: block; }
   ul { list-style: none; padding: 0; margin: 0; }
-  li.row { display: grid; grid-template-columns: minmax(0, 1fr) 80px 80px; gap: .75rem; align-items: center; padding: .45rem 0; border-bottom: 1px solid #2a2f3a; }
+  li.row { display: grid; grid-template-columns: minmax(0, 1fr) 80px 120px 80px; gap: .75rem; align-items: center; padding: .45rem 0; border-bottom: 1px solid #2a2f3a; }
   li.header { color: #9ca3af; font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; }
   li.header span:nth-child(2) { text-align: center; }
   li .actions { display: flex; gap: .25rem; justify-self: end; }
@@ -57,7 +62,10 @@ INDEX_HTML = r"""<!doctype html>
 <body>
 <h1>udFile</h1>
 <div class="upload-area">
-  <button id="upload-btn"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>Upload</button>
+  <div class="upload-top">
+    <button id="upload-btn"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>Upload</button>
+    <div class="disk-info" id="disk-info"></div>
+  </div>
   <div class="progress-row">
     <progress id="up-bar" value="0" max="100" hidden></progress>
     <button id="up-cancel" hidden>Cancel</button>
@@ -80,7 +88,8 @@ const $ = id => document.getElementById(id);
 const fmtBytes = n => n < 1024 ? n + ' B'
   : n < 1048576 ? (n / 1024).toFixed(1) + ' KB'
   : n < 1073741824 ? (n / 1048576).toFixed(1) + ' MB'
-  : (n / 1073741824).toFixed(2) + ' GB';
+  : n < 1099511627776 ? (n / 1073741824).toFixed(2) + ' GB'
+  : (n / 1099511627776).toFixed(2) + ' TB';
 
 function formatEta(s) {
   s = Math.max(0, Math.round(s));
@@ -227,6 +236,15 @@ function iconButton(className, label, paths, onClick) {
 async function refresh() {
   allFiles = await (await fetch('/api/files')).json();
   renderFiles();
+  refreshDisk();
+}
+
+async function refreshDisk() {
+  const d = await (await fetch('/api/disk')).json();
+  const pct = d.total ? (d.used / d.total) * 100 : 0;
+  $('disk-info').innerHTML = '<div>Disk: ' + fmtBytes(d.used) + ' used of ' + fmtBytes(d.total) +
+    ' (' + pct.toFixed(0) + '%), ' + fmtBytes(d.free) + ' free</div>' +
+    '<progress class="disk-bar" value="' + pct + '" max="100"></progress>';
 }
 
 function renderFiles() {
@@ -234,7 +252,7 @@ function renderFiles() {
   ul.innerHTML = '';
   const header = document.createElement('li');
   header.className = 'row header';
-  for (const [label, key] of [['Name', 'name'], ['Size', 'size'], ['', '']]) {
+  for (const [label, key] of [['Name', 'name'], ['Size', 'size'], ['Date uploaded', 'uploaded'], ['', '']]) {
     const th = document.createElement('span');
     if (key) {
       th.className = 'sortable';
@@ -256,7 +274,9 @@ function renderFiles() {
   const files = allFiles
     .filter(f => f.name.toLowerCase().includes(term))
     .sort((a, b) => {
-      const cmp = sortKey === 'size' ? a.size - b.size : a.name.localeCompare(b.name);
+      const cmp = sortKey === 'size' ? a.size - b.size
+        : sortKey === 'uploaded' ? a.uploaded - b.uploaded
+        : a.name.localeCompare(b.name);
       return cmp * sortDir;
     });
 
@@ -267,6 +287,8 @@ function renderFiles() {
     name.className = 'name'; name.textContent = f.name; name.title = f.name;
     const size = document.createElement('span');
     size.className = 'size'; size.textContent = fmtBytes(f.size);
+    const date = document.createElement('span');
+    date.className = 'date'; date.textContent = new Date(f.uploaded * 1000).toLocaleDateString();
     const dl = iconButton('dl', 'Download ' + f.name,
       '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
       ev => { ev.preventDefault(); download(f.name); });
@@ -276,7 +298,7 @@ function renderFiles() {
     const actions = document.createElement('span');
     actions.className = 'actions';
     actions.append(dl, del);
-    li.append(name, size, actions);
+    li.append(name, size, date, actions);
     ul.appendChild(li);
   }
   updateSortIcons();
@@ -300,7 +322,7 @@ function updateSortIcons() {
 
 function setSort(key) {
   if (sortKey === key) sortDir = -sortDir;
-  else { sortKey = key; sortDir = key === 'size' ? -1 : 1; }
+  else { sortKey = key; sortDir = (key === 'size' || key === 'uploaded') ? -1 : 1; }
   renderFiles();
 }
 
@@ -340,12 +362,16 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/":
             self._send(200, INDEX_HTML.encode(), "text/html; charset=utf-8")
         elif u.path == "/api/files":
-            files = [
-                {"name": n, "size": os.path.getsize(os.path.join(self.root, n))}
-                for n in sorted(os.listdir(self.root))
-                if os.path.isfile(os.path.join(self.root, n))
-            ]
+            files = []
+            for n in sorted(os.listdir(self.root)):
+                p = os.path.join(self.root, n)
+                if os.path.isfile(p):
+                    files.append({"name": n, "size": os.path.getsize(p), "uploaded": os.path.getmtime(p)})
             self._send(200, json.dumps(files).encode(), "application/json")
+        elif u.path == "/api/disk":
+            usage = shutil.disk_usage(self.root)
+            data = {"total": usage.total, "used": usage.used, "free": usage.free}
+            self._send(200, json.dumps(data).encode(), "application/json")
         elif u.path.startswith("/files/"):
             name = self._name(u.path[len("/files/"):])
             path = os.path.join(self.root, name) if name else ""
