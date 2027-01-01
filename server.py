@@ -27,7 +27,7 @@ INDEX_HTML = r"""<!doctype html>
   .disk-info { text-align: right; font-size: .85rem; color: #9ca3af; }
   .disk-bar { width: 180px; height: .6rem; background: #2a2f3a; border-radius: 4px; overflow: hidden; margin: .3rem 0 0 auto; }
   .disk-fill { height: 100%; border-radius: 4px; }
-  li .date { color: #9ca3af; font-size: .85rem; white-space: nowrap; text-align: right; }
+  li .date { color: #9ca3af; font-size: .85rem; white-space: nowrap; text-align: center; }
   button { background: #3b82f6; color: white; border: 0; border-radius: 6px; padding: .5rem 1rem; cursor: pointer; }
   progress { width: 100%; height: 1rem; margin-top: .75rem; }
   .progress-row { display: flex; align-items: center; gap: .75rem; margin-top: .75rem; }
@@ -48,7 +48,7 @@ INDEX_HTML = r"""<!doctype html>
   #refresh-btn { background: none; color: #c4b5fd; padding: 0; display: inline-flex; align-items: center; }
   #refresh-btn svg { display: block; }
   ul { list-style: none; padding: 0; margin: 0; }
-  li.row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 80px 140px 48px; gap: .5rem; align-items: center; padding: .45rem 0; border-bottom: 1px solid #2a2f3a; }
+  li.row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 80px 160px 48px; gap: .5rem; align-items: center; padding: .45rem 0; border-bottom: 1px solid #2a2f3a; }
   input[type=checkbox] { accent-color: #c4b5fd; width: 16px; height: 16px; cursor: pointer; }
   li.row > input[type=checkbox] { justify-self: center; }
   li.header span:first-child { text-align: center; }
@@ -56,7 +56,7 @@ INDEX_HTML = r"""<!doctype html>
   li.header { color: #9ca3af; font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; }
   li.header span { white-space: nowrap; }
   li.header span:nth-child(3) { text-align: center; }
-  li.header span:nth-child(4) { text-align: right; }
+  li.header span:nth-child(4) { text-align: center; }
   li .actions { display: flex; gap: .25rem; justify-self: end; }
   li .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   li .size { color: #9ca3af; font-size: .85rem; text-align: center; }
@@ -327,7 +327,7 @@ function renderFiles() {
     const size = document.createElement('span');
     size.className = 'size'; size.textContent = fmtBytes(f.size);
     const date = document.createElement('span');
-    date.className = 'date'; date.textContent = new Date(f.uploaded * 1000).toLocaleDateString();
+    date.className = 'date'; date.textContent = new Date(f.uploaded * 1000).toLocaleString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
     const dl = iconButton('dl', 'Download ' + f.name,
       '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
       ev => { ev.preventDefault(); download(f.name); });
