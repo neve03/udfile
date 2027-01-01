@@ -31,8 +31,11 @@ INDEX_HTML = r"""<!doctype html>
   #upload-queue li { padding: .2rem 0; font-size: .85rem; color: #9ca3af; }
   #upload-queue .q-name { color: #e6e6e6; }
   .list-tools { display: flex; gap: .5rem; margin: .5rem 0; }
-  .list-tools input, .list-tools select { background: #0f1115; color: #e6e6e6; border: 1px solid #2a2f3a; border-radius: 6px; padding: .4rem .6rem; }
-  .list-tools input { flex: 1; }
+  .list-tools input { background: #0f1115; color: #e6e6e6; border: 1px solid #2a2f3a; border-radius: 6px; padding: .4rem .6rem; flex: 1; }
+  #sort-dir-btn { background: #2a2f3a; color: #e6e6e6; padding: .35rem .5rem; display: inline-flex; align-items: center; }
+  #sort-dir-btn svg { display: block; }
+  li .sortable { cursor: pointer; user-select: none; }
+  li .sortable:hover { color: #e6e6e6; }
   #refresh-btn { background: #facc15; color: #1f2937; padding: .35rem .5rem; display: inline-flex; align-items: center; }
   #refresh-btn svg { display: block; }
   ul { list-style: none; padding: 0; margin: 0; }
@@ -40,7 +43,7 @@ INDEX_HTML = r"""<!doctype html>
   li.header { color: #9ca3af; font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; }
   li .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   li .size { color: #9ca3af; font-size: .85rem; text-align: center; }
-  a.dl { color: #3b82f6; cursor: pointer; justify-self: center; display: inline-flex; }
+  a.dl { color: #c4b5fd; cursor: pointer; justify-self: center; display: inline-flex; }
   a.dl.del { color: #ef4444; }
   a.dl svg { display: block; }
   a.dl:hover { filter: brightness(1.2); }
@@ -65,10 +68,7 @@ INDEX_HTML = r"""<!doctype html>
   </div>
   <div class="list-tools">
     <input type="search" id="search-input" placeholder="Search files...">
-    <select id="sort-select">
-      <option value="name">Name</option>
-      <option value="size">Size</option>
-    </select>
+    <button id="sort-dir-btn" aria-label="Toggle sort direction" title="Toggle sort direction"></button>
   </div>
   <ul id="file-list"></ul>
 </section>
@@ -202,7 +202,8 @@ async function remove(name) {
 }
 
 let allFiles = [];
-let sortMode = 'name';
+let sortKey = 'name';
+let sortDir = 1;
 let searchTerm = '';
 
 function iconButton(className, label, paths, onClick) {
@@ -225,9 +226,13 @@ function renderFiles() {
   ul.innerHTML = '';
   const header = document.createElement('li');
   header.className = 'row header';
-  for (const h of ['Name', 'Size', '', '']) {
+  for (const [label, key] of [['Name', 'name'], ['Size', 'size'], ['', ''], ['', '']]) {
     const th = document.createElement('span');
-    th.textContent = h;
+    th.textContent = label;
+    if (key) {
+      th.className = 'sortable';
+      th.addEventListener('click', () => setSort(key));
+    }
     header.appendChild(th);
   }
   ul.appendChild(header);
@@ -235,7 +240,10 @@ function renderFiles() {
   const term = searchTerm.toLowerCase();
   const files = allFiles
     .filter(f => f.name.toLowerCase().includes(term))
-    .sort((a, b) => sortMode === 'size' ? b.size - a.size : a.name.localeCompare(b.name));
+    .sort((a, b) => {
+      const cmp = sortKey === 'size' ? a.size - b.size : a.name.localeCompare(b.name);
+      return cmp * sortDir;
+    });
 
   for (const f of files) {
     const li = document.createElement('li');
@@ -255,9 +263,23 @@ function renderFiles() {
   }
 }
 
+function setSort(key) {
+  if (sortKey === key) sortDir = -sortDir;
+  else { sortKey = key; sortDir = key === 'size' ? -1 : 1; }
+  updateSortIcon();
+  renderFiles();
+}
+
+function updateSortIcon() {
+  const up = '<line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/>';
+  const down = '<line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/>';
+  $('sort-dir-btn').innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (sortDir === 1 ? up : down) + '</svg>';
+}
+
 $('search-input').addEventListener('input', e => { searchTerm = e.target.value; renderFiles(); });
-$('sort-select').addEventListener('change', e => { sortMode = e.target.value; renderFiles(); });
+$('sort-dir-btn').addEventListener('click', () => { sortDir = -sortDir; updateSortIcon(); renderFiles(); });
 $('refresh-btn').addEventListener('click', refresh);
+updateSortIcon();
 refresh();
 </script>
 </body>

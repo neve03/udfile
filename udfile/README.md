@@ -10,8 +10,9 @@ Minimal self-hosted file transfer server. Stdlib-only Python 3, no dependencies.
 - Uploads show a **progress bar, % complete, speed, and ETA**, with a **Cancel** button
 - Downloads use the **browser's native download flow**: save location, progress,
   and cancel are all handled by the browser's own download UI
-- File list with **search**, **sorting by Name or Size**, and icon-only
-  Download/Delete buttons
+- File list with **search**, **sorting** (click the **Name** or **Size** column
+  header to pick the field, use the **arrow icon** to flip direction), and
+  icon-only Download/Delete buttons
 - CLI client (`cli.py`) and plain HTTP API (usable with `curl`)
 
 ## Run with Python
