@@ -77,13 +77,6 @@ Transfers show % complete, speed, and ETA. `--url` defaults to `http://127.0.0.1
 
 ## HTTP API
 
-```sh
-curl -X PUT --data-binary @./myfile.zip "http://<host>:8000/upload?name=myfile.zip"
-curl -O "http://<host>:8000/files/myfile.zip"
-curl -X DELETE "http://<host>:8000/files/myfile.zip"
-curl -s http://<host>:8000/api/files
-```
-
 - `PUT /upload?name=<filename>` - upload (returns 201)
 - `GET /files/<name>` - download
 - `DELETE /files/<name>` - delete (returns 204)
