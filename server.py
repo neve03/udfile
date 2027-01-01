@@ -48,6 +48,7 @@ INDEX_HTML = r"""<!doctype html>
   #refresh-btn { background: none; color: #c4b5fd; padding: 0; display: inline-flex; align-items: center; }
   #refresh-btn svg { display: block; }
   ul { list-style: none; padding: 0; margin: 0; }
+  .table-scroll { overflow-x: auto; }
   li.row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 80px 160px 48px; gap: .5rem; align-items: center; padding: .45rem 0; border-bottom: 1px solid #2a2f3a; }
   input[type=checkbox] { accent-color: #c4b5fd; width: 16px; height: 16px; cursor: pointer; }
   li.row > input[type=checkbox] { justify-self: center; }
@@ -81,8 +82,7 @@ INDEX_HTML = r"""<!doctype html>
     #upload-btn { font-size: 1.25rem; padding: .75rem 1.25rem; }
     #upload-btn svg { width: 24px; height: 24px; }
     .list-tools { flex-wrap: wrap; }
-    li.row { grid-template-columns: 32px minmax(0, 1fr) 64px 40px; gap: .4rem; }
-    .col-date { display: none; }
+    li.row { min-width: 560px; }
   }
 </style>
 </head>
@@ -109,7 +109,9 @@ INDEX_HTML = r"""<!doctype html>
     <input type="search" id="search-input" placeholder="Search files...">
     <button id="delete-selected-btn" hidden>Delete selected</button>
   </div>
-  <ul id="file-list"></ul>
+  <div class="table-scroll">
+    <ul id="file-list"></ul>
+  </div>
 </section>
 <div class="modal-overlay" id="delete-modal" hidden>
   <div class="modal">
@@ -342,7 +344,7 @@ function renderFiles() {
   for (const [label, key] of [['Name', 'name'], ['Size', 'size'], ['Date uploaded', 'uploaded'], ['', '']]) {
     const th = document.createElement('span');
     if (key) {
-      th.className = key === 'uploaded' ? 'sortable col-date' : 'sortable';
+      th.className = 'sortable';
       th.addEventListener('click', () => setSort(key));
       const labelSpan = document.createElement('span');
       labelSpan.textContent = label;
@@ -376,7 +378,7 @@ function renderFiles() {
     const size = document.createElement('span');
     size.className = 'size'; size.textContent = fmtBytes(f.size);
     const date = document.createElement('span');
-    date.className = 'date col-date'; date.textContent = new Date(f.uploaded * 1000).toLocaleString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
+    date.className = 'date'; date.textContent = new Date(f.uploaded * 1000).toLocaleString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
     const dl = iconButton('dl', 'Download ' + f.name,
       '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
       ev => { ev.preventDefault(); download(f.name); });
