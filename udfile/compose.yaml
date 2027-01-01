@@ -4,8 +4,8 @@ services:
     ports:
       - "8000:8000"
     environment:
-      PUID: "1000"
-      PGID: "1000"
+      - PUID=1000
+      - PGID=1000
     volumes:
       - /path/to/data:/data
     restart: unless-stopped
