@@ -2,6 +2,8 @@
 
 Minimal docker file transfer server.
 
+<img width="370" alt="image" src="https://github.com/user-attachments/assets/13b54c16-8dc4-4c31-92c4-6a6a58bebcc5" />
+
 ## Features
 
 - Web UI and CLI to upload, download, and delete files
@@ -67,8 +69,3 @@ python3 cli.py rm myfile.zip
 ```
 
 Transfers show % complete, speed, and ETA. `--url` defaults to `http://127.0.0.1:8000`.
-
-Screenshots:
-<img width="737" height="655" alt="image" src="https://github.com/user-attachments/assets/281da2eb-f5d9-4119-be48-f4b85ade8132" />
-<img width="737" height="655" alt="image" src="https://github.com/user-attachments/assets/13b54c16-8dc4-4c31-92c4-6a6a58bebcc5" />
-
