@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""filedrop - minimal HTTP file upload/download server with a web UI.
+"""udFile - minimal HTTP file upload/download server with a web UI.
 
 Stdlib only. The page shows per-transfer speed, % complete and ETA.
 """
@@ -14,15 +14,17 @@ INDEX_HTML = r"""<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>filedrop</title>
+<title>udFile</title>
 <style>
   body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; background: #0f1115; color: #e6e6e6; }
   h1 { font-size: 1.4rem; }
   h2 { font-size: 1.05rem; }
   section { background: #171a21; border: 1px solid #2a2f3a; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; }
-  input[type=file] { color: #e6e6e6; }
   button { background: #3b82f6; color: white; border: 0; border-radius: 6px; padding: .5rem 1rem; cursor: pointer; }
   progress { width: 100%; height: 1rem; margin-top: .75rem; }
+  .progress-row { display: flex; align-items: center; gap: .75rem; margin-top: .75rem; }
+  .progress-row progress { flex: 1; margin-top: 0; }
+  #up-cancel { background: #4b5563; padding: .3rem .7rem; }
   .stats { font-variant-numeric: tabular-nums; font-size: .85rem; color: #9ca3af; margin-top: .35rem; min-height: 1.1em; }
   ul { list-style: none; padding: 0; margin: 0; }
   li.row { display: grid; grid-template-columns: minmax(0, 1fr) 80px 100px 90px; gap: .75rem; align-items: center; padding: .45rem 0; border-bottom: 1px solid #2a2f3a; }
@@ -36,12 +38,14 @@ INDEX_HTML = r"""<!doctype html>
 </style>
 </head>
 <body>
-<h1>filedrop</h1>
+<h1>udFile</h1>
 <section>
   <h2>Upload</h2>
-  <input type="file" id="file">
   <button id="upload-btn">Upload</button>
-  <progress id="up-bar" value="0" max="100" hidden></progress>
+  <div class="progress-row">
+    <progress id="up-bar" value="0" max="100" hidden></progress>
+    <button id="up-cancel" hidden>Cancel</button>
+  </div>
   <div class="stats" id="up-stats"></div>
 </section>
 <section>
@@ -83,23 +87,51 @@ function tracker(bar, stats) {
   };
 }
 
+let upXhr = null;
+
+$('up-cancel').addEventListener('click', () => { if (upXhr) upXhr.abort(); });
+
 $('upload-btn').addEventListener('click', () => {
-  const f = $('file').files[0];
-  if (!f) return;
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.addEventListener('change', () => {
+    const f = input.files[0];
+    if (f) startUpload(f);
+  });
+  input.click();
+});
+
+function startUpload(f) {
   const t = tracker($('up-bar'), $('up-stats'));
+  const cancelBtn = $('up-cancel');
   t.reset();
+  cancelBtn.hidden = false;
   const xhr = new XMLHttpRequest();
+  upXhr = xhr;
   xhr.open('PUT', '/upload?name=' + encodeURIComponent(f.name));
   xhr.setRequestHeader('Content-Type', 'application/octet-stream');
   xhr.upload.onprogress = e => { if (e.lengthComputable) t.update(e.loaded, e.total); };
   xhr.onload = () => {
     t.done();
-    if (xhr.status === 201) { $('file').value = ''; refresh(); }
+    cancelBtn.hidden = true;
+    upXhr = null;
+    if (xhr.status === 201) refresh();
     else alert('Upload failed: ' + xhr.responseText);
   };
-  xhr.onerror = () => { t.done(); alert('Upload failed'); };
+  xhr.onabort = () => {
+    t.done();
+    cancelBtn.hidden = true;
+    upXhr = null;
+    $('up-stats').textContent = 'Upload cancelled';
+  };
+  xhr.onerror = () => {
+    t.done();
+    cancelBtn.hidden = true;
+    upXhr = null;
+    alert('Upload failed');
+  };
   xhr.send(f);
-});
+}
 
 function download(name) {
   const a = document.createElement('a');
@@ -155,7 +187,7 @@ refresh();
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "filedrop/1.0"
+    server_version = "udFile/1.0"
     root = "files"
 
     def log_message(self, *args):
@@ -250,7 +282,7 @@ def main():
     Handler.root = args.dir
     os.makedirs(args.dir, exist_ok=True)
     httpd = ThreadingHTTPServer((args.host, args.port), Handler)
-    print(f"filedrop on http://{args.host}:{args.port} (files: {os.path.abspath(args.dir)})")
+    print(f"udFile on http://{args.host}:{args.port} (files: {os.path.abspath(args.dir)})")
     httpd.serve_forever()
 
 

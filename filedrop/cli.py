@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CLI client for the filedrop server. Stdlib only."""
+"""CLI client for the udFile server. Stdlib only."""
 import argparse
 import http.client
 import json
@@ -112,7 +112,7 @@ def cmd_rm(args, conn):
 def main():
     ap = argparse.ArgumentParser(
         prog="cli.py",
-        description="CLI client for the filedrop file transfer server.",
+        description="CLI client for the udFile file transfer server.",
         epilog="""examples:
   python3 cli.py --url http://localhost:8000 ls
   python3 cli.py put ./myfile.zip
@@ -121,7 +121,7 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     ap.add_argument("--url", default="http://127.0.0.1:8000",
-                    help="filedrop server URL (default: %(default)s)")
+                    help="udFile server URL (default: %(default)s)")
     sub = ap.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("put", help="upload a local file")

@@ -1,4 +1,4 @@
-# filedrop
+# udFile
 
 Minimal self-hosted file transfer server. Stdlib-only Python 3, no dependencies.
 
@@ -25,8 +25,8 @@ Options: `--host` (default `127.0.0.1`), `--port` (default `8000`),
 ## Run with Docker
 
 ```sh
-docker build -t filedrop .
-docker run -d --name filedrop -p 8000:8000 -v filedrop-data:/data filedrop
+docker build -t udfile .
+docker run -d --name udfile -p 8000:8000 -v filedrop-data:/data udfile
 ```
 
 Then open `http://<your-host>:8000`. Files are stored in the `filedrop-data` volume.
@@ -37,7 +37,8 @@ Then open `http://<your-host>:8000`. Files are stored in the `filedrop-data` vol
 docker compose up -d --build
 ```
 
-Then open `http://<your-host>:8000`. Data persists in the `filedrop-data` volume.
+Then open `http://<your-host>:8000`. Data persists in the `filedrop-data` volume
+(kept under its original name so existing data is preserved).
 
 ## Web UI
 
@@ -49,8 +50,8 @@ Then open `http://<your-host>:8000`. Data persists in the `filedrop-data` volume
 
 ## CLI client
 
-`cli.py` is a stdlib-only command-line client. Run `python3 cli.py --help` for full
-usage and examples.
+`cli.py` is a stdlib-only command-line client for udFile. Run `python3 cli.py --help`
+for full usage and examples.
 
 ```sh
 # list files on the server
