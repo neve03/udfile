@@ -1,0 +1,11 @@
+services:
+  filedrop:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - filedrop-data:/data
+    restart: unless-stopped
+
+volumes:
+  filedrop-data:
