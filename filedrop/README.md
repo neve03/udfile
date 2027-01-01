@@ -26,7 +26,7 @@ Options: `--host` (default `127.0.0.1`), `--port` (default `8000`),
 
 ```sh
 docker build -t udfile .
-docker run -d --name udfile -p 8000:8000 -v /path/to/folder/:/uploads udfile
+docker run -d --name udfile -p 8000:8000 -v /path/to/folder/:/data udfile
 ```
 
 Then open `http://<your-host>:8000`. Files are stored in the host folder you bind
@@ -39,7 +39,7 @@ Edit the `volumes` entry in `compose.yaml` to bind your folder, for example:
 
 ```yaml
 volumes:
-  - /opt/arcane/projects/udfile:/uploads
+  - /opt/arcane/projects/udfile:/data
 ```
 
 Then run:
