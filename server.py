@@ -48,6 +48,7 @@ INDEX_HTML = r"""<!doctype html>
   #refresh-btn { background: none; color: #c4b5fd; padding: 0; display: inline-flex; align-items: center; }
   #refresh-btn svg { display: block; }
   ul { list-style: none; padding: 0; margin: 0; }
+  .table-scroll { overflow-x: auto; }
   li.row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 80px 160px 48px; gap: .5rem; align-items: center; padding: .45rem 0; border-bottom: 1px solid #2a2f3a; }
   input[type=checkbox] { accent-color: #c4b5fd; width: 16px; height: 16px; cursor: pointer; }
   li.row > input[type=checkbox] { justify-self: center; }
@@ -64,6 +65,25 @@ INDEX_HTML = r"""<!doctype html>
   a.dl.del { color: #ef4444; }
   a.dl svg { display: block; }
   a.dl:hover { filter: brightness(1.2); }
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, .6); display: flex; align-items: center; justify-content: center; z-index: 100; }
+  .modal-overlay[hidden] { display: none; }
+  .modal { background: #171a21; border: 1px solid #2a2f3a; border-radius: 8px; padding: 1.25rem; width: 90%; max-width: 320px; }
+  .modal-text { margin-bottom: 1rem; overflow-wrap: anywhere; }
+  .modal-actions { display: flex; gap: .5rem; justify-content: flex-end; }
+  #delete-yes { background: #ef4444; }
+  #delete-no { background: #4b5563; }
+  @media (max-width: 640px) {
+    body { padding: 0 .75rem; }
+    h1 { margin-bottom: 1rem; }
+    section { padding: .75rem; }
+    .upload-top { flex-direction: column; align-items: flex-start; gap: .5rem; }
+    .disk-info { text-align: left; max-width: 100%; }
+    .disk-bar { margin-left: 0; }
+    #upload-btn { font-size: 1.25rem; padding: .75rem 1.25rem; }
+    #upload-btn svg { width: 24px; height: 24px; }
+    .list-tools { flex-wrap: wrap; }
+    li.row { min-width: 560px; }
+  }
 </style>
 </head>
 <body>
@@ -89,8 +109,19 @@ INDEX_HTML = r"""<!doctype html>
     <input type="search" id="search-input" placeholder="Search files...">
     <button id="delete-selected-btn" hidden>Delete selected</button>
   </div>
-  <ul id="file-list"></ul>
+  <div class="table-scroll">
+    <ul id="file-list"></ul>
+  </div>
 </section>
+<div class="modal-overlay" id="delete-modal" hidden>
+  <div class="modal">
+    <div class="modal-text" id="delete-modal-text"></div>
+    <div class="modal-actions">
+      <button id="delete-yes">Yes</button>
+      <button id="delete-no">No</button>
+    </div>
+  </div>
+</div>
 <script>
 const $ = id => document.getElementById(id);
 const fmtBytes = n => n < 1024 ? n + ' B'
@@ -219,8 +250,28 @@ function download(name) {
   a.remove();
 }
 
+function confirmDelete(message) {
+  return new Promise(resolve => {
+    const modal = $('delete-modal');
+    $('delete-modal-text').textContent = message;
+    modal.hidden = false;
+    const yes = $('delete-yes');
+    const no = $('delete-no');
+    const finish = result => {
+      modal.hidden = true;
+      yes.removeEventListener('click', onYes);
+      no.removeEventListener('click', onNo);
+      resolve(result);
+    };
+    const onYes = () => finish(true);
+    const onNo = () => finish(false);
+    yes.addEventListener('click', onYes);
+    no.addEventListener('click', onNo);
+  });
+}
+
 async function remove(name) {
-  if (!confirm('Delete ' + name + '?')) return;
+  if (!await confirmDelete('Delete "' + name + '" now?')) return;
   const res = await fetch('/files/' + encodeURIComponent(name), { method: 'DELETE' });
   if (res.status === 204) refresh();
   else alert('Delete failed: ' + res.status);
@@ -385,7 +436,7 @@ function setSort(key) {
 $('delete-selected-btn').addEventListener('click', async () => {
   const names = [...selected];
   if (names.length === 0) return;
-  if (!confirm('Delete ' + names.length + ' selected file' + (names.length === 1 ? '' : 's') + '?')) return;
+  if (!await confirmDelete('Delete "' + names.length + '" files now?')) return;
   for (const n of names) {
     await fetch('/files/' + encodeURIComponent(n), { method: 'DELETE' });
   }
