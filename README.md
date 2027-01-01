@@ -21,6 +21,9 @@ services:
     container_name: udfile
     ports:
       - "8000:8000"
+    environment:
+      - PUID=1000
+      - PGID=1000
     volumes:
       - /path/to/data:/data
     restart: unless-stopped
@@ -35,13 +38,7 @@ docker compose up -d --build
 
 3. Open `http://<your-host>:8000`. Files are stored in your host folder.
 
-The container runs as user 1000. Pre-create your host folder with matching ownership so uploads work:
-
-```sh
-install -d -o 1000 -g 1000 /path/to/data
-```
-
-(or `chown -R 1000:1000` on an existing folder).
+The container starts as root, sets ownership of the data folder to PUID/PGID (default 1000), then runs the app as that user, so host files are owned by your user. If your user has different IDs, check `id -u` and `id -g` and change PUID/PGID.
 
 To keep a custom host path across git pulls, add an untracked `compose.override.yaml` (git ignores it, Compose merges it):
 
