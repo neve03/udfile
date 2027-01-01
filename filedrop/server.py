@@ -19,6 +19,8 @@ INDEX_HTML = r"""<!doctype html>
   body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; background: #0f1115; color: #e6e6e6; }
   h1 { font-size: 1.4rem; }
   h2 { font-size: 1.05rem; }
+  .section-head { display: flex; justify-content: space-between; align-items: center; }
+  #refresh-btn { padding: .3rem .7rem; font-size: .8rem; }
   section { background: #171a21; border: 1px solid #2a2f3a; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; }
   button { background: #3b82f6; color: white; border: 0; border-radius: 6px; padding: .5rem 1rem; cursor: pointer; }
   progress { width: 100%; height: 1rem; margin-top: .75rem; }
@@ -49,7 +51,10 @@ INDEX_HTML = r"""<!doctype html>
   <div class="stats" id="up-stats"></div>
 </section>
 <section>
-  <h2>Files</h2>
+  <div class="section-head">
+    <h2>Files</h2>
+    <button id="refresh-btn">Refresh</button>
+  </div>
   <ul id="file-list"></ul>
 </section>
 <script>
@@ -179,6 +184,7 @@ async function refresh() {
     ul.appendChild(li);
   }
 }
+$('refresh-btn').addEventListener('click', refresh);
 refresh();
 </script>
 </body>
@@ -247,15 +253,32 @@ class Handler(BaseHTTPRequestHandler):
         if not name:
             self._send(400, b"bad name")
             return
+        path = os.path.join(self.root, name)
         remaining = int(self.headers.get("Content-Length", 0))
-        with open(os.path.join(self.root, name), "wb") as f:
-            while remaining > 0:
-                chunk = self.rfile.read(min(65536, remaining))
-                if not chunk:
-                    break
-                f.write(chunk)
-                remaining -= len(chunk)
-        self._send(201, b"ok")
+        try:
+            with open(path, "wb") as f:
+                while remaining > 0:
+                    chunk = self.rfile.read(min(65536, remaining))
+                    if not chunk:
+                        break
+                    f.write(chunk)
+                    remaining -= len(chunk)
+        except OSError:
+            remaining = 1
+        if remaining > 0:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+            try:
+                self._send(400, b"incomplete upload")
+            except OSError:
+                pass
+            return
+        try:
+            self._send(201, b"ok")
+        except OSError:
+            pass
 
     def do_DELETE(self):
         u = urlparse(self.path)
