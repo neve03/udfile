@@ -5,10 +5,13 @@ Minimal self-hosted file transfer server. Stdlib-only Python 3, no dependencies.
 ## Features
 
 - Web UI to **upload**, **download**, and **delete** files
-- Uploads show a **progress bar, % complete, speed, and ETA**
+- **Upload queue**: select multiple files at once — they're queued with # numbers
+  and uploaded one after another
+- Uploads show a **progress bar, % complete, speed, and ETA**, with a **Cancel** button
 - Downloads use the **browser's native download flow**: save location, progress,
   and cancel are all handled by the browser's own download UI
-- File list with aligned **Name / Size / Download / Delete** columns
+- File list with **search**, **sorting by Name or Size**, and icon-only
+  Download/Delete buttons
 - CLI client (`cli.py`) and plain HTTP API (usable with `curl`)
 
 ## Run with Python
@@ -75,7 +78,9 @@ docker run --rm -v filedrop-data:/old -v /path/to/data:/new \
 
 ## Web UI
 
-- **Upload**: pick a file, click **Upload** — progress, speed, and ETA are shown.
+- **Upload**: click **Upload**, pick one or more files — they're added to a queue
+  (shown with # numbers and status) and uploaded one after another. **Cancel**
+  stops the current upload; the next queued file then starts.
 - **Download**: click **Download** — the file downloads natively in your browser.
   Choose the save location, track progress, and cancel from your browser's
   downloads UI (e.g. the download bubble in Chrome/Edge).
