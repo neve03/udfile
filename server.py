@@ -141,7 +141,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8000)
-    ap.add_argument("--dir", default=os.environ.get("FILES_DIR", "files"))
+    ap.add_argument("--dir", default=os.environ.get("FILES_DIR", "data"))
     args = ap.parse_args()
     Handler.root = args.dir
     os.makedirs(args.dir, exist_ok=True)
