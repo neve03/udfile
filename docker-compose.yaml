@@ -1,6 +1,7 @@
 services:
   udfile:
     build: .
+    container_name: udfile
     ports:
       - "8000:8000"
     environment:
