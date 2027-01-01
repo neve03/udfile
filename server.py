@@ -37,8 +37,8 @@ INDEX_HTML = r"""<!doctype html>
   .sort-icon svg { display: block; }
   li .sortable { cursor: pointer; user-select: none; }
   li .sortable:hover { color: #e6e6e6; }
-  #upload-btn { background: #c4b5fd; color: #1f2937; display: inline-flex; align-items: center; gap: .4rem; }
-  #upload-btn svg { display: block; }
+  #upload-btn { background: #c4b5fd; color: #1f2937; display: flex; align-items: center; gap: .4rem; margin: 0 auto; width: fit-content; padding: 1rem 2rem; font-size: 2rem; }
+  #upload-btn svg { display: block; width: 32px; height: 32px; }
   #refresh-btn { background: none; color: #c4b5fd; padding: 0; display: inline-flex; align-items: center; }
   #refresh-btn svg { display: block; }
   ul { list-style: none; padding: 0; margin: 0; }
