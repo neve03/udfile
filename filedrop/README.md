@@ -26,19 +26,39 @@ Options: `--host` (default `127.0.0.1`), `--port` (default `8000`),
 
 ```sh
 docker build -t udfile .
-docker run -d --name udfile -p 8000:8000 -v filedrop-data:/data udfile
+docker run -d --name udfile -p 8000:8000 -v /path/to/folder/:/uploads udfile
 ```
 
-Then open `http://<your-host>:8000`. Files are stored in the `filedrop-data` volume.
+Then open `http://<your-host>:8000`. Files are stored in the host folder you bind
+(here `/path/to/folder/`) — change it to your preferred path; Docker creates it
+if missing.
 
 ## Run with Docker Compose
+
+Edit the `volumes` entry in `compose.yaml` to bind your folder, for example:
+
+```yaml
+volumes:
+  - /opt/arcane/projects/udfile:/uploads
+```
+
+Then run:
 
 ```sh
 docker compose up -d --build
 ```
 
-Then open `http://<your-host>:8000`. Data persists in the `filedrop-data` volume
-(kept under its original name so existing data is preserved).
+Then open `http://<your-host>:8000`. Files are stored in that host folder.
+
+### Migrating from the old named volume
+
+If you already have files in the old `filedrop-data` volume, copy them into your
+host folder:
+
+```sh
+docker run --rm -v filedrop-data:/old -v /path/to/folder:/new \
+  alpine sh -c 'cp -a /old/. /new/'
+```
 
 ## Web UI
 

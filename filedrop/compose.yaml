@@ -4,8 +4,5 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      - filedrop-data:/data
+      - /path/to/folder/:/uploads
     restart: unless-stopped
-
-volumes:
-  filedrop-data:
