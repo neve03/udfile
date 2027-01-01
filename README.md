@@ -62,10 +62,8 @@ python3 server.py --host 0.0.0.0 --port 8000 --dir ./files
 
 ```sh
 python3 cli.py --help
-python3 cli.py ls
-python3 cli.py put ./myfile.zip
-python3 cli.py get myfile.zip -o ./myfile.zip
-python3 cli.py rm myfile.zip
+python3 cli.py --url http://<server>:8000 ls
+python3 cli.py --url http://<server>:8000 put ./myfile.zip
+python3 cli.py --url http://<server>:8000 get myfile.zip -o ./myfile.zip
+python3 cli.py --url http://<server>:8000 rm myfile.zip
 ```
-
-Transfers show % complete, speed, and ETA. `--url` defaults to `http://127.0.0.1:8000`.
