@@ -194,10 +194,19 @@ async function refreshDisk() {
     '<div class="disk-bar"><div class="disk-fill" style="width:' + pct + '%;background:' + color + '"></div></div>';
 }
 
+function globToRegExp(glob) {
+  const escaped = glob.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
+  return new RegExp('^' + escaped + '$', 'i');
+}
+
+function matches(name, term) {
+  if (term.includes('*') || term.includes('?')) return globToRegExp(term).test(name);
+  return name.toLowerCase().includes(term.toLowerCase());
+}
+
 function getVisibleFiles() {
-  const term = searchTerm.toLowerCase();
   return allFiles
-    .filter(f => f.name.toLowerCase().includes(term))
+    .filter(f => matches(f.name, searchTerm))
     .sort((a, b) => {
       const cmp = sortKey === 'size' ? a.size - b.size
         : sortKey === 'uploaded' ? a.uploaded - b.uploaded
