@@ -42,7 +42,7 @@ docker compose up -d --build
 
 The container starts as root, sets ownership of the data folder to PUID/PGID (default 1000), then runs the app as that user, so host files are owned by your user. If your user has different IDs, check `id -u` and `id -g` and change PUID/PGID.
 
-To keep a custom host path across git pulls, add an untracked `compose.override.yaml` (git ignores it, Compose merges it):
+To keep a custom host path across git pulls, add an untracked `compose.override.yaml` (git ignores it, Compose merges it automatically):
 
 ```yaml
 services:
@@ -51,10 +51,10 @@ services:
       - /your/real/path:/data
 ```
 
-Then run with both files:
+Then run as usual - Compose applies the override automatically:
 
 ```sh
-docker compose -f docker-compose.yaml -f compose.override.yaml up -d --build
+docker compose up -d --build
 ```
 
 ## Run with Python
@@ -76,13 +76,6 @@ python3 cli.py rm myfile.zip
 Transfers show % complete, speed, and ETA. `--url` defaults to `http://127.0.0.1:8000`.
 
 ## HTTP API
-
-```sh
-curl -X PUT --data-binary @./myfile.zip "http://<host>:8000/upload?name=myfile.zip"
-curl -O "http://<host>:8000/files/myfile.zip"
-curl -X DELETE "http://<host>:8000/files/myfile.zip"
-curl -s http://<host>:8000/api/files
-```
 
 - `PUT /upload?name=<filename>` - upload (returns 201)
 - `GET /files/<name>` - download
