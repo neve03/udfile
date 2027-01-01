@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """CLI client for the udFile server. Stdlib only."""
 import argparse
+import base64
 import http.client
 import json
 import os
@@ -52,6 +53,8 @@ def cmd_put(args, conn):
     conn.putrequest("PUT", "/upload?name=" + quote(name))
     conn.putheader("Content-Type", "application/octet-stream")
     conn.putheader("Content-Length", str(size))
+    if args.auth:
+        conn.putheader("Authorization", args.auth)
     conn.endheaders()
     progress = Progress(size)
     n = 0
@@ -70,7 +73,8 @@ def cmd_put(args, conn):
 
 
 def cmd_get(args, conn):
-    conn.request("GET", "/files/" + quote(args.name))
+    headers = {"Authorization": args.auth} if args.auth else {}
+    conn.request("GET", "/files/" + quote(args.name), headers=headers)
     resp = conn.getresponse()
     if resp.status != 200:
         sys.exit(f"Download failed: {resp.status}")
@@ -88,7 +92,8 @@ def cmd_get(args, conn):
 
 
 def cmd_ls(args, conn):
-    conn.request("GET", "/api/files")
+    headers = {"Authorization": args.auth} if args.auth else {}
+    conn.request("GET", "/api/files", headers=headers)
     resp = conn.getresponse()
     if resp.status != 200:
         sys.exit(f"List failed: {resp.status}")
@@ -100,7 +105,8 @@ def cmd_ls(args, conn):
 
 
 def cmd_rm(args, conn):
-    conn.request("DELETE", "/files/" + quote(args.name))
+    headers = {"Authorization": args.auth} if args.auth else {}
+    conn.request("DELETE", "/files/" + quote(args.name), headers=headers)
     resp = conn.getresponse()
     resp.read()
     if resp.status == 204:
@@ -122,6 +128,10 @@ def main():
     )
     ap.add_argument("--url", default="http://127.0.0.1:8000",
                     help="udFile server URL (default: %(default)s)")
+    ap.add_argument("--username", default=os.environ.get("UDFILE_USER", ""),
+                    help="username for server auth (or UDFILE_USER env)")
+    ap.add_argument("--password", default=os.environ.get("UDFILE_PASSWORD", ""),
+                    help="password for server auth (or UDFILE_PASSWORD env)")
     sub = ap.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("put", help="upload a local file")
@@ -141,6 +151,10 @@ def main():
     p.set_defaults(func=cmd_rm)
 
     args = ap.parse_args()
+    args.auth = None
+    if args.username or args.password:
+        token = base64.b64encode(f"{args.username}:{args.password}".encode()).decode()
+        args.auth = "Basic " + token
     u = urlparse(args.url)
     conn = http.client.HTTPConnection(u.hostname, u.port or 80, timeout=60)
     args.func(args, conn)

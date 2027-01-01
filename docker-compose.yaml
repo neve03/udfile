@@ -7,6 +7,8 @@ services:
     environment:
       - PUID=1000
       - PGID=1000
+      - USERNAME=${USERNAME:-}
+      - PASSWORD=${PASSWORD:-}
     volumes:
       - /path/to/data:/data
     restart: unless-stopped
