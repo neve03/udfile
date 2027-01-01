@@ -12,6 +12,7 @@ Minimal docker file transfer server.
 - File list with search and sorting
 - Disk usage
 - Multiple selection for bulk deletion
+- Optional login requirement for access
 
 ## Quick start with docker-compose
 
@@ -25,6 +26,8 @@ services:
     environment:
       - PUID=1000
       - PGID=1000
+      - USERNAME=${USERNAME:-}
+      - PASSWORD=${PASSWORD:-}
     volumes:
       - /path/to/data:/data
     restart: unless-stopped
