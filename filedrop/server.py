@@ -25,11 +25,14 @@ INDEX_HTML = r"""<!doctype html>
   progress { width: 100%; height: 1rem; margin-top: .75rem; }
   .stats { font-variant-numeric: tabular-nums; font-size: .85rem; color: #9ca3af; margin-top: .35rem; min-height: 1.1em; }
   ul { list-style: none; padding: 0; margin: 0; }
-  li { display: flex; justify-content: space-between; align-items: center; padding: .4rem 0; border-bottom: 1px solid #2a2f3a; gap: 1rem; }
-  li .name { overflow-wrap: anywhere; }
-  li .size { color: #9ca3af; white-space: nowrap; font-size: .85rem; }
-  a.dl { color: #3b82f6; text-decoration: none; cursor: pointer; white-space: nowrap; }
-  a.dl.del { color: #ef4444; }
+  li.row { display: grid; grid-template-columns: minmax(0, 1fr) 80px 170px; gap: .75rem; align-items: center; padding: .45rem 0; border-bottom: 1px solid #2a2f3a; }
+  li.header { color: #9ca3af; font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; }
+  li .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  li .size { color: #9ca3af; font-size: .85rem; text-align: right; }
+  li .actions { display: flex; gap: .5rem; justify-content: flex-end; }
+  a.dl { background: #1d4ed8; color: #fff; text-decoration: none; cursor: pointer; font-size: .8rem; padding: .3rem .7rem; border-radius: 5px; text-align: center; }
+  a.dl.del { background: #b91c1c; }
+  a.dl:hover { filter: brightness(1.2); }
 </style>
 </head>
 <body>
@@ -130,10 +133,20 @@ async function refresh() {
   const files = await (await fetch('/api/files')).json();
   const ul = $('file-list');
   ul.innerHTML = '';
+  const header = document.createElement('li');
+  header.className = 'row header';
+  for (const h of ['Name', 'Size', 'Actions']) {
+    const th = document.createElement('span');
+    th.textContent = h;
+    header.appendChild(th);
+  }
+  ul.appendChild(header);
   for (const f of files) {
     const li = document.createElement('li');
+    li.className = 'row';
     const name = document.createElement('span');
     name.className = 'name'; name.textContent = f.name;
+    name.title = f.name;
     const size = document.createElement('span');
     size.className = 'size'; size.textContent = fmtBytes(f.size);
     const dl = document.createElement('a');
@@ -142,7 +155,10 @@ async function refresh() {
     const del = document.createElement('a');
     del.className = 'dl del'; del.textContent = 'Delete';
     del.addEventListener('click', ev => { ev.preventDefault(); remove(f.name); });
-    li.append(name, size, dl, del);
+    const actions = document.createElement('span');
+    actions.className = 'actions';
+    actions.append(dl, del);
+    li.append(name, size, actions);
     ul.appendChild(li);
   }
 }
