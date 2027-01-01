@@ -4,6 +4,8 @@
 Stdlib only. Serves index.html, app.js and style.css from this directory.
 """
 import argparse
+import base64
+import hmac
 import json
 import os
 import shutil
@@ -35,6 +37,26 @@ class Handler(BaseHTTPRequestHandler):
         except OSError:
             self._send(404, b"not found")
 
+    def _check_auth(self):
+        username = os.environ.get("USERNAME", "")
+        password = os.environ.get("PASSWORD", "")
+        if not username and not password:
+            return True
+        auth = self.headers.get("Authorization", "")
+        if auth.startswith("Basic "):
+            try:
+                decoded = base64.b64decode(auth[6:]).decode()
+                user, _, pw = decoded.partition(":")
+                if hmac.compare_digest(user, username) and hmac.compare_digest(pw, password):
+                    return True
+            except Exception:
+                pass
+        self.send_response(401)
+        self.send_header("WWW-Authenticate", 'Basic realm="udFile"')
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+        return False
+
     @staticmethod
     def _name(raw):
         name = unquote(raw).strip()
@@ -43,6 +65,8 @@ class Handler(BaseHTTPRequestHandler):
         return name
 
     def do_GET(self):
+        if not self._check_auth():
+            return
         u = urlparse(self.path)
         if u.path in ("/", "/index.html"):
             self._serve_static("index.html", "text/html; charset=utf-8")
@@ -81,6 +105,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(404, b"not found")
 
     def do_PUT(self):
+        if not self._check_auth():
+            return
         u = urlparse(self.path)
         if u.path != "/upload":
             self._send(404, b"not found")
@@ -122,6 +148,8 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
     def do_DELETE(self):
+        if not self._check_auth():
+            return
         u = urlparse(self.path)
         if not u.path.startswith("/files/"):
             self._send(404, b"not found")
