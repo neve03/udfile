@@ -7,7 +7,8 @@ Minimal self-hosted file transfer server. Stdlib-only Python 3, no dependencies.
 - Web UI to upload, download, and delete files
 - Upload queue: pick multiple files, each with a # number, uploaded one after another
 - Progress with %, speed, and ETA, plus a Cancel button
-- File list with search and sorting (click the Name/Size headers to sort by that field, their arrow icons show and flip the direction)
+- File list with search and sorting (click the Name/Size/Date uploaded headers to sort by that field, their arrow icons show and flip the direction)
+- Disk usage next to the Upload button: used of total, percentage, and free space
 - Icon-only Download/Delete actions; downloads use your browser's native download UI
 
 ## Quick start with Docker Compose
