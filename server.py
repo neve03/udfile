@@ -27,7 +27,7 @@ INDEX_HTML = r"""<!doctype html>
   .disk-info { text-align: right; font-size: .85rem; color: #9ca3af; }
   .disk-bar { width: 180px; height: .6rem; background: #2a2f3a; border-radius: 4px; overflow: hidden; margin: .3rem 0 0 auto; }
   .disk-fill { height: 100%; border-radius: 4px; }
-  li .date { color: #9ca3af; font-size: .85rem; white-space: nowrap; }
+  li .date { color: #9ca3af; font-size: .85rem; white-space: nowrap; text-align: right; }
   button { background: #3b82f6; color: white; border: 0; border-radius: 6px; padding: .5rem 1rem; cursor: pointer; }
   progress { width: 100%; height: 1rem; margin-top: .75rem; }
   .progress-row { display: flex; align-items: center; gap: .75rem; margin-top: .75rem; }
@@ -48,13 +48,15 @@ INDEX_HTML = r"""<!doctype html>
   #refresh-btn { background: none; color: #c4b5fd; padding: 0; display: inline-flex; align-items: center; }
   #refresh-btn svg { display: block; }
   ul { list-style: none; padding: 0; margin: 0; }
-  li.row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 80px 120px 80px; gap: .75rem; align-items: center; padding: .45rem 0; border-bottom: 1px solid #2a2f3a; }
+  li.row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 80px 140px 48px; gap: .5rem; align-items: center; padding: .45rem 0; border-bottom: 1px solid #2a2f3a; }
   input[type=checkbox] { accent-color: #c4b5fd; width: 16px; height: 16px; cursor: pointer; }
   li.row > input[type=checkbox] { justify-self: center; }
   li.header span:first-child { text-align: center; }
   #delete-selected-btn { background: #ef4444; color: #fff; padding: .4rem .7rem; font-size: .8rem; }
   li.header { color: #9ca3af; font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; }
-  li.header span:nth-child(2) { text-align: center; }
+  li.header span { white-space: nowrap; }
+  li.header span:nth-child(3) { text-align: center; }
+  li.header span:nth-child(4) { text-align: right; }
   li .actions { display: flex; gap: .25rem; justify-self: end; }
   li .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   li .size { color: #9ca3af; font-size: .85rem; text-align: center; }
