@@ -49,3 +49,16 @@ curl -O "http://<host>:8000/files/myfile.zip"
 # delete
 curl -X DELETE "http://<host>:8000/files/myfile.zip"
 ```
+
+## CLI client
+
+`cli.py` is a stdlib-only command-line client. Run `python3 cli.py --help` for full usage and examples.
+
+```sh
+python3 cli.py --url http://<host>:8000 ls
+python3 cli.py --url http://<host>:8000 put ./myfile.zip
+python3 cli.py --url http://<host>:8000 get myfile.zip -o ./myfile.zip
+python3 cli.py --url http://<host>:8000 rm myfile.zip
+```
+
+Uploads and downloads show % complete, speed, and ETA.
