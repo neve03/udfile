@@ -29,6 +29,7 @@ INDEX_HTML = r"""<!doctype html>
   li .name { overflow-wrap: anywhere; }
   li .size { color: #9ca3af; white-space: nowrap; font-size: .85rem; }
   a.dl { color: #3b82f6; text-decoration: none; cursor: pointer; white-space: nowrap; }
+  a.dl.del { color: #ef4444; }
 </style>
 </head>
 <body>
@@ -118,6 +119,13 @@ function download(name) {
   xhr.send();
 }
 
+async function remove(name) {
+  if (!confirm('Delete ' + name + '?')) return;
+  const res = await fetch('/files/' + encodeURIComponent(name), { method: 'DELETE' });
+  if (res.status === 204) refresh();
+  else alert('Delete failed: ' + res.status);
+}
+
 async function refresh() {
   const files = await (await fetch('/api/files')).json();
   const ul = $('file-list');
@@ -131,7 +139,10 @@ async function refresh() {
     const dl = document.createElement('a');
     dl.className = 'dl'; dl.textContent = 'Download';
     dl.addEventListener('click', ev => { ev.preventDefault(); download(f.name); });
-    li.append(name, size, dl);
+    const del = document.createElement('a');
+    del.className = 'dl del'; del.textContent = 'Delete';
+    del.addEventListener('click', ev => { ev.preventDefault(); remove(f.name); });
+    li.append(name, size, dl, del);
     ul.appendChild(li);
   }
 }
@@ -212,6 +223,21 @@ class Handler(BaseHTTPRequestHandler):
                 f.write(chunk)
                 remaining -= len(chunk)
         self._send(201, b"ok")
+
+    def do_DELETE(self):
+        u = urlparse(self.path)
+        if not u.path.startswith("/files/"):
+            self._send(404, b"not found")
+            return
+        name = self._name(u.path[len("/files/"):])
+        path = os.path.join(self.root, name) if name else ""
+        if not name:
+            self._send(400, b"bad name")
+        elif not os.path.isfile(path):
+            self._send(404, b"not found")
+        else:
+            os.remove(path)
+            self._send(204)
 
 
 def main():

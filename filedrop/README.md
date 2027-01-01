@@ -37,3 +37,15 @@ Then open `http://<your-host>:8000`. Data persists in the `filedrop-data` volume
 - `GET /api/files` — JSON list of `{name, size}`
 - `PUT /upload?name=<filename>` — upload raw request body (returns `201`)
 - `GET /files/<name>` — download a file
+- `DELETE /files/<name>` — delete a file (returns `204`)
+
+## CLI examples
+
+```sh
+# upload
+curl -X PUT --data-binary @./myfile.zip "http://<host>:8000/upload?name=myfile.zip"
+# download
+curl -O "http://<host>:8000/files/myfile.zip"
+# delete
+curl -X DELETE "http://<host>:8000/files/myfile.zip"
+```
