@@ -50,6 +50,14 @@ docker compose up -d --build
 
 Then open `http://<your-host>:8000`. Files are stored in that host folder.
 
+### PUID / PGID
+
+The container starts as root, sets ownership of the data folder to `PUID`/`PGID`
+(default `1000` in `compose.yaml`), then runs the app as that user — so files on
+the host are owned by your user instead of root. The entrypoint takes care of the
+folder ownership automatically. If your user has different IDs, check with
+`id -u` and `id -g` and set `PUID`/`PGID` accordingly.
+
 ### Migrating from the old named volume
 
 If you already have files in the old `filedrop-data` volume, copy them into your
