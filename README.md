@@ -1,20 +1,17 @@
 # udFile
 
-Minimal self-hosted file transfer server. Stdlib-only Python 3, no dependencies.
+Minimal docker file transfer server.
 
 ## Features
 
-- Web UI to upload, download, and delete files
-- Upload queue: pick multiple files, each with a # number, uploaded one after another
+- Web UI and CLI to upload, download, and delete files
+- Pick multiple files, uploaded one after another
 - Progress with %, speed, and ETA, plus a Cancel button
-- File list with search and sorting (click the Name/Size/Date uploaded headers to sort by that field, their arrow icons show and flip the direction)
-- Disk usage next to the Upload button: Free / Used / Disk lines with a color-coded usage bar (green, yellow at 50%+, red at 80%+ full)
-- Icon-only Download/Delete actions; downloads use your browser's native download UI
-- Checkboxes per file (plus select-all in the header) for bulk deletion
+- File list with search and sorting
+- Disk usage
+- Multiple selection for bulk deletion
 
-## Quick start with Docker Compose
-
-The repo includes `docker-compose.yaml`:
+## Quick start with docker-compose
 
 ```yaml
 services:
@@ -31,18 +28,16 @@ services:
     restart: unless-stopped
 ```
 
-1. Set your host folder in `volumes` (the container path is `/data`).
+1. Set your host folder.
 2. Run:
 
 ```sh
 docker compose up -d --build
 ```
 
-3. Open `http://<your-host>:8000`. Files are stored in your host folder.
+3. Open `http://<your-host>:8000`.
 
-The container starts as root, sets ownership of the data folder to PUID/PGID (default 1000), then runs the app as that user, so host files are owned by your user. If your user has different IDs, check `id -u` and `id -g` and change PUID/PGID.
-
-To keep a custom host path across git pulls, add an untracked `compose.override.yaml` (git ignores it, Compose merges it):
+To keep a custom host path across git pulls, add an untracked `compose.override.yaml` (git ignores it, compose merges it):
 
 ```yaml
 services:
@@ -51,19 +46,17 @@ services:
       - /your/real/path:/data
 ```
 
-Then run with both files:
-
-```sh
-docker compose -f docker-compose.yaml -f compose.override.yaml up -d --build
-```
+Then run as normal (docker sees both files automatically):
 
 ## Run with Python
+
+Before running, specify your real path.
 
 ```sh
 python3 server.py --host 0.0.0.0 --port 8000 --dir ./files
 ```
 
-## CLI client
+## CLI usage
 
 ```sh
 python3 cli.py --help
@@ -75,16 +68,7 @@ python3 cli.py rm myfile.zip
 
 Transfers show % complete, speed, and ETA. `--url` defaults to `http://127.0.0.1:8000`.
 
-## HTTP API
+Screenshots:
+<img width="737" height="655" alt="image" src="https://github.com/user-attachments/assets/281da2eb-f5d9-4119-be48-f4b85ade8132" />
+<img width="737" height="655" alt="image" src="https://github.com/user-attachments/assets/13b54c16-8dc4-4c31-92c4-6a6a58bebcc5" />
 
-```sh
-curl -X PUT --data-binary @./myfile.zip "http://<host>:8000/upload?name=myfile.zip"
-curl -O "http://<host>:8000/files/myfile.zip"
-curl -X DELETE "http://<host>:8000/files/myfile.zip"
-curl -s http://<host>:8000/api/files
-```
-
-- `PUT /upload?name=<filename>` - upload (returns 201)
-- `GET /files/<name>` - download
-- `DELETE /files/<name>` - delete (returns 204)
-- `GET /api/files` - JSON list of files
