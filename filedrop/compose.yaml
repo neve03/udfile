@@ -4,8 +4,5 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      - filedrop-data:/data
+      - ${UDFILE_DATA_DIR:-/opt/arcane/projects/udfile}:/data
     restart: unless-stopped
-
-volumes:
-  filedrop-data:
