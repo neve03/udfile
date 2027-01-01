@@ -19,9 +19,7 @@ INDEX_HTML = r"""<!doctype html>
   body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; background: #0f1115; color: #e6e6e6; }
   h1 { font-size: 1.4rem; }
   h2 { font-size: 1.05rem; }
-  .section-head { display: flex; justify-content: space-between; align-items: center; }
-  #refresh-btn { padding: .35rem .5rem; display: inline-flex; align-items: center; }
-  #refresh-btn svg { display: block; }
+  .section-head { display: flex; align-items: center; gap: .5rem; }
   section { background: #171a21; border: 1px solid #2a2f3a; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; }
   button { background: #3b82f6; color: white; border: 0; border-radius: 6px; padding: .5rem 1rem; cursor: pointer; }
   progress { width: 100%; height: 1rem; margin-top: .75rem; }
@@ -29,14 +27,25 @@ INDEX_HTML = r"""<!doctype html>
   .progress-row progress { flex: 1; margin-top: 0; }
   #up-cancel { background: #4b5563; padding: .3rem .7rem; }
   .stats { font-variant-numeric: tabular-nums; font-size: .85rem; color: #9ca3af; margin-top: .35rem; min-height: 1.1em; }
+  #upload-queue { list-style: none; padding: 0; margin: .5rem 0 0; }
+  #upload-queue li { padding: .2rem 0; font-size: .85rem; color: #9ca3af; }
+  #upload-queue .q-name { color: #e6e6e6; }
+  .list-tools { display: flex; gap: .5rem; margin: .5rem 0; }
+  .list-tools input { background: #0f1115; color: #e6e6e6; border: 1px solid #2a2f3a; border-radius: 6px; padding: .4rem .6rem; flex: 1; }
+  #sort-dir-btn { background: #2a2f3a; color: #e6e6e6; padding: .35rem .5rem; display: inline-flex; align-items: center; }
+  #sort-dir-btn svg { display: block; }
+  li .sortable { cursor: pointer; user-select: none; }
+  li .sortable:hover { color: #e6e6e6; }
+  #refresh-btn { background: #facc15; color: #1f2937; padding: .35rem .5rem; display: inline-flex; align-items: center; }
+  #refresh-btn svg { display: block; }
   ul { list-style: none; padding: 0; margin: 0; }
-  li.row { display: grid; grid-template-columns: minmax(0, 1fr) 80px 100px 90px; gap: .75rem; align-items: center; padding: .45rem 0; border-bottom: 1px solid #2a2f3a; }
+  li.row { display: grid; grid-template-columns: minmax(0, 1fr) 80px 40px 40px; gap: .75rem; align-items: center; padding: .45rem 0; border-bottom: 1px solid #2a2f3a; }
   li.header { color: #9ca3af; font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; }
   li .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   li .size { color: #9ca3af; font-size: .85rem; text-align: center; }
-  li.header span:nth-child(n+3) { text-align: center; }
-  a.dl { background: #1d4ed8; color: #fff; text-decoration: none; cursor: pointer; font-size: .8rem; padding: .3rem .7rem; border-radius: 5px; text-align: center; justify-self: center; }
-  a.dl.del { background: #b91c1c; }
+  a.dl { color: #c4b5fd; cursor: pointer; justify-self: center; display: inline-flex; }
+  a.dl.del { color: #ef4444; }
+  a.dl svg { display: block; }
   a.dl:hover { filter: brightness(1.2); }
 </style>
 </head>
@@ -50,11 +59,16 @@ INDEX_HTML = r"""<!doctype html>
     <button id="up-cancel" hidden>Cancel</button>
   </div>
   <div class="stats" id="up-stats"></div>
+  <ul id="upload-queue"></ul>
 </section>
 <section>
   <div class="section-head">
     <h2>Files</h2>
     <button id="refresh-btn" aria-label="Refresh" title="Refresh"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
+  </div>
+  <div class="list-tools">
+    <input type="search" id="search-input" placeholder="Search files...">
+    <button id="sort-dir-btn" aria-label="Toggle sort direction" title="Toggle sort direction"></button>
   </div>
   <ul id="file-list"></ul>
 </section>
@@ -78,7 +92,7 @@ function tracker(bar, stats) {
     reset() { lastT = performance.now(); lastLoaded = 0; speed = 0; bar.hidden = false; bar.value = 0; stats.textContent = ''; },
     update(loaded, total) {
       const now = performance.now(), dt = (now - lastT) / 1000;
-      if (dt > 0.5) {
+      if (dt > 0 && (dt >= 0.5 || speed === 0)) {
         const instant = (loaded - lastLoaded) / dt;
         speed = speed ? speed * 0.7 + instant * 0.3 : instant;
         lastT = now; lastLoaded = loaded;
@@ -93,50 +107,82 @@ function tracker(bar, stats) {
   };
 }
 
+let uploadQueue = [];
+let queueCounter = 0;
+let uploading = false;
 let upXhr = null;
-
-$('up-cancel').addEventListener('click', () => { if (upXhr) upXhr.abort(); });
 
 $('upload-btn').addEventListener('click', () => {
   const input = document.createElement('input');
   input.type = 'file';
+  input.multiple = true;
   input.addEventListener('change', () => {
-    const f = input.files[0];
-    if (f) startUpload(f);
+    for (const f of input.files) {
+      uploadQueue.push({ id: ++queueCounter, file: f, status: 'queued' });
+    }
+    renderQueue();
+    processQueue();
   });
   input.click();
 });
 
-function startUpload(f) {
+$('up-cancel').addEventListener('click', () => { if (upXhr) upXhr.abort(); });
+
+function renderQueue() {
+  const ul = $('upload-queue');
+  ul.innerHTML = '';
+  for (const item of uploadQueue) {
+    const li = document.createElement('li');
+    const num = document.createElement('span');
+    num.textContent = '#' + item.id + ' ';
+    const name = document.createElement('span');
+    name.className = 'q-name';
+    name.textContent = item.file.name;
+    const status = document.createElement('span');
+    status.textContent = ' — ' + item.status;
+    li.append(num, name, status);
+    ul.appendChild(li);
+  }
+}
+
+function processQueue() {
+  if (uploading || uploadQueue.length === 0) return;
+  const item = uploadQueue[0];
+  uploading = true;
+  item.status = 'uploading';
+  renderQueue();
+  startUpload(item);
+}
+
+function startUpload(item) {
   const t = tracker($('up-bar'), $('up-stats'));
+  item.tracker = t;
   const cancelBtn = $('up-cancel');
   t.reset();
   cancelBtn.hidden = false;
   const xhr = new XMLHttpRequest();
   upXhr = xhr;
-  xhr.open('PUT', '/upload?name=' + encodeURIComponent(f.name));
+  xhr.open('PUT', '/upload?name=' + encodeURIComponent(item.file.name));
   xhr.setRequestHeader('Content-Type', 'application/octet-stream');
   xhr.upload.onprogress = e => { if (e.lengthComputable) t.update(e.loaded, e.total); };
-  xhr.onload = () => {
-    t.done();
-    cancelBtn.hidden = true;
-    upXhr = null;
-    if (xhr.status === 201) refresh();
-    else alert('Upload failed: ' + xhr.responseText);
-  };
-  xhr.onabort = () => {
-    t.done();
-    cancelBtn.hidden = true;
-    upXhr = null;
-    $('up-stats').textContent = 'Upload cancelled';
-  };
-  xhr.onerror = () => {
-    t.done();
-    cancelBtn.hidden = true;
-    upXhr = null;
-    alert('Upload failed');
-  };
-  xhr.send(f);
+  xhr.onload = () => finishUpload(item, xhr.status === 201 ? 'done' : 'failed', xhr.status === 201 ? '' : 'Upload failed: ' + xhr.responseText);
+  xhr.onabort = () => finishUpload(item, 'cancelled', '');
+  xhr.onerror = () => finishUpload(item, 'failed', 'Upload failed');
+  xhr.send(item.file);
+}
+
+function finishUpload(item, status, message) {
+  upXhr = null;
+  uploading = false;
+  $('up-cancel').hidden = true;
+  item.tracker.done();
+  const idx = uploadQueue.indexOf(item);
+  if (idx !== -1) uploadQueue.splice(idx, 1);
+  renderQueue();
+  if (status === 'failed') alert(message || 'Upload failed');
+  if (status === 'cancelled') $('up-stats').textContent = 'Upload cancelled';
+  if (status === 'done') { $('up-stats').textContent = 'Uploaded ' + item.file.name; refresh(); }
+  processQueue();
 }
 
 function download(name) {
@@ -155,37 +201,85 @@ async function remove(name) {
   else alert('Delete failed: ' + res.status);
 }
 
+let allFiles = [];
+let sortKey = 'name';
+let sortDir = 1;
+let searchTerm = '';
+
+function iconButton(className, label, paths, onClick) {
+  const a = document.createElement('a');
+  a.className = className;
+  a.setAttribute('aria-label', label);
+  a.title = label;
+  a.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + paths + '</svg>';
+  a.addEventListener('click', onClick);
+  return a;
+}
+
 async function refresh() {
-  const files = await (await fetch('/api/files')).json();
+  allFiles = await (await fetch('/api/files')).json();
+  renderFiles();
+}
+
+function renderFiles() {
   const ul = $('file-list');
   ul.innerHTML = '';
   const header = document.createElement('li');
   header.className = 'row header';
-  for (const h of ['Name', 'Size', 'Download', 'Delete']) {
+  for (const [label, key] of [['Name', 'name'], ['Size', 'size'], ['', ''], ['', '']]) {
     const th = document.createElement('span');
-    th.textContent = h;
+    th.textContent = label;
+    if (key) {
+      th.className = 'sortable';
+      th.addEventListener('click', () => setSort(key));
+    }
     header.appendChild(th);
   }
   ul.appendChild(header);
+
+  const term = searchTerm.toLowerCase();
+  const files = allFiles
+    .filter(f => f.name.toLowerCase().includes(term))
+    .sort((a, b) => {
+      const cmp = sortKey === 'size' ? a.size - b.size : a.name.localeCompare(b.name);
+      return cmp * sortDir;
+    });
+
   for (const f of files) {
     const li = document.createElement('li');
     li.className = 'row';
     const name = document.createElement('span');
-    name.className = 'name'; name.textContent = f.name;
-    name.title = f.name;
+    name.className = 'name'; name.textContent = f.name; name.title = f.name;
     const size = document.createElement('span');
     size.className = 'size'; size.textContent = fmtBytes(f.size);
-    const dl = document.createElement('a');
-    dl.className = 'dl'; dl.textContent = 'Download';
-    dl.addEventListener('click', ev => { ev.preventDefault(); download(f.name); });
-    const del = document.createElement('a');
-    del.className = 'dl del'; del.textContent = 'Delete';
-    del.addEventListener('click', ev => { ev.preventDefault(); remove(f.name); });
+    const dl = iconButton('dl', 'Download ' + f.name,
+      '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+      ev => { ev.preventDefault(); download(f.name); });
+    const del = iconButton('dl del', 'Delete ' + f.name,
+      '<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+      ev => { ev.preventDefault(); remove(f.name); });
     li.append(name, size, dl, del);
     ul.appendChild(li);
   }
 }
+
+function setSort(key) {
+  if (sortKey === key) sortDir = -sortDir;
+  else { sortKey = key; sortDir = key === 'size' ? -1 : 1; }
+  updateSortIcon();
+  renderFiles();
+}
+
+function updateSortIcon() {
+  const up = '<line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/>';
+  const down = '<line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/>';
+  $('sort-dir-btn').innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (sortDir === 1 ? up : down) + '</svg>';
+}
+
+$('search-input').addEventListener('input', e => { searchTerm = e.target.value; renderFiles(); });
+$('sort-dir-btn').addEventListener('click', () => { sortDir = -sortDir; updateSortIcon(); renderFiles(); });
 $('refresh-btn').addEventListener('click', refresh);
+updateSortIcon();
 refresh();
 </script>
 </body>
