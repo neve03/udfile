@@ -58,18 +58,28 @@ def cmd_put(args, conn):
     conn.endheaders()
     progress = Progress(size)
     n = 0
-    with open(args.file, "rb") as f:
-        while chunk := f.read(65536):
-            conn.send(chunk)
-            n += len(chunk)
-            progress.update(n)
-    resp = conn.getresponse()
-    resp.read()
+    try:
+        with open(args.file, "rb") as f:
+            while chunk := f.read(65536):
+                conn.send(chunk)
+                n += len(chunk)
+                progress.update(n)
+    except (BrokenPipeError, ConnectionResetError):
+        pass
     progress.done()
+    try:
+        resp = conn.getresponse()
+        resp.read()
+    except (http.client.HTTPException, OSError):
+        sys.exit("Upload failed: connection closed by server before responding")
     if resp.status == 201:
         print(f"Uploaded {name} ({fmt_bytes(size)})")
+    elif resp.status == 401:
+        sys.exit("Upload failed: 401 - authentication required (use --username/--password)")
+    elif resp.status == 413:
+        sys.exit("Upload failed: 413 - file larger than 80% of free space")
     else:
-        sys.exit(f"Upload failed: {resp.status}")
+        sys.exit(f"Upload failed: {resp.status} {resp.reason}")
 
 
 def cmd_get(args, conn):
